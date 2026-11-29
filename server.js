@@ -332,7 +332,7 @@ app.post('/auth/login', strict, wrap(async (req, res) => {
   if (!u || !ok) { lockFail(key); console.warn('SECURITY: failed login', email, req.ip); throw new Error('Wrong email or password'); }
   lockClear(key);
   if (u.status !== 'active') throw new Error('Account suspended. Contact support.');
-  res.json({ token: jwt.sign({ uid: u.id }, E.JWT_SECRET, { expiresIn: E.JWT_EXPIRES || '30d' }), role: u.role });
+  res.json({ token: jwt.sign({ uid: u.id }, E.JWT_SECRET, { expiresIn: '1h' }), role: u.role });
 }));
 
 app.get('/wallet', auth, wrap(async (req, res) => {
@@ -684,6 +684,11 @@ const simN = () => SIM.TB + SIM.a.length;
 function simPush(v, hi, lo) { SIM.a.push(v); SIM.H.push(Math.max(v, hi == null ? v : hi)); SIM.L.push(Math.min(v, lo == null ? v : lo));
   if (SIM.a.length > 10080) { SIM.a.splice(0, 2520); SIM.H.splice(0, 2520); SIM.L.splice(0, 2520); SIM.TB += 2520; } }
 function simCounts() { let b = 0, s = 0; const now = Date.now(); for (const [k, v] of SIM.cnt) { if (now - v.t > 6000) SIM.cnt.delete(k); else { b += v.b; s += v.s; } } return { b, s }; }
+// Admin Market tab: what the AI sees and what the admin should see. b/s = open stake money in dollars, bn/sn = number of open trades (the AI compares the numbers of trades).
+function simAdminCounts(mode) { let b = 0, s = 0, bn = 0, sn = 0;
+  for (const x of db.prepare("SELECT dir, COUNT(*) AS n, COALESCE(SUM(stake),0) AS st FROM mk_trades WHERE status='open' AND mode=? GROUP BY dir").all(mode)) { if (x.dir > 0) { bn = x.n; b = x.st / 100; } else { sn = x.n; s = x.st / 100; } }
+  return { b, s, bn, sn }; }
+function simMarks(mode) { return db.prepare("SELECT start AS t, dir, entry AS p, stake FROM mk_trades WHERE status='open' AND mode=? ORDER BY id DESC LIMIT 60").all(mode).map(x => ({ t: x.t, dir: x.dir, p: x.p, stake: x.stake / 100 })); }
 function simEndTrend() { SIM.RET += SIM.TREND; SIM.TREND = 0; SIM.TON = false; SIM.PH = []; }
 // SURPLUS WAVE = 4 sequences (the multiplier shape, 4 values per second): 1) rise by the Surplus (peak = everything the Surplus holds), 2) the negation brings it back
 // to the start, 3) fall by up to $5 (if Tradecoin value is under $5: half of it), 4) rise back to the start. A trend starts at the current price: no value is added at its start.
@@ -705,7 +710,7 @@ function simAi() { const { b, s } = simCounts(), want = s > b ? 1 : b > s ? -1 :
   else if (!SIM.TON || SIM.TD !== want || SIM.IW) simStartTrend(want); }
 const simBase = (S) => Math.max(0, simAcct(S.mode, 'coinvalue') - (S.XS !== 'idle' ? Math.round(S.XP * 100) : 0)) / 100;
 const simSync = () => { const base = simBase(SIM), dev = SIM.IDL + SIM.TREND + SIM.RET, room = simAcct(SIM.mode, 'surplus') / 100;
-  SIM.V = Math.max(0, base + Math.max(-base, Math.min(room, dev)) + SIM.XOFF); };
+  SIM.V = Math.max(.01, base + Math.max(-base, Math.min(room, dev)) + SIM.XOFF); };
 function simTick() {
   const S = SIM, mag = () => .01 + Math.random() * .49;
   S.RET *= .85; if (Math.abs(S.RET) < .005) S.RET = 0; // after a trend ends the price eases back to the account value
@@ -746,7 +751,7 @@ app.get('/game/market', auth, wrap(async (req, res) => {
 app.post('/game/sim-adm', auth, wrap(async (req, res) => { useSim('demo'); const d = Number(req.body.d); if (Number.isFinite(d) && Math.abs(d) <= 1000) SIM.ADM += d; res.json({ ok: true }); }));
 // The "Admin transfer" figure on the Market tab IS the Money transfer account (Demo = practice copy, Live = the real house account), in dollars.
 const mkAdm = (m) => accBal(m === 'live' ? 'live' : 'demo', 'moneytransfer') / 100;
-app.get('/admin/sim', auth, adminOnly, wrap(async (req, res) => { useSim(req.query.m); res.json({ ...simView(req.query.hist === '1'), adm: mkAdm(req.query.m), counts: simCounts() }); }));
+app.get('/admin/sim', auth, adminOnly, wrap(async (req, res) => { useSim(req.query.m); res.json({ ...simView(req.query.hist === '1'), adm: mkAdm(req.query.m), counts: simAdminCounts(SIM.mode), marks: simMarks(SIM.mode) }); }));
 app.post('/admin/sim', auth, adminOnly, wrap(async (req, res) => {
   const b = req.body || {}, S = useSim(b.m); let note = '';
   if (b.action === 'mode') { S.AI = false; if (b.val === 'auto') { if (S.TON) simEndTrend(); } else if (b.val === 'up' || b.val === 'down') { if (!S.FROZEN) simStartTrend(b.val === 'up' ? 1 : -1); } else throw new Error('Unknown mode'); note = 'mode ' + b.val; }
@@ -764,7 +769,7 @@ app.post('/admin/sim', auth, adminOnly, wrap(async (req, res) => {
   else if (b.action === 'open') { if (S.XS !== 'idle') throw new Error('A transfer is in progress'); S.OPEN = true; note = 'open trading'; }
   else throw new Error('Unknown action');
   audit(req.uid, 'sim_market', 0, note);
-  simSync(); res.json({ ...simView(false), adm: mkAdm(b.m), counts: simCounts() });
+  simSync(); res.json({ ...simView(false), adm: mkAdm(b.m), counts: simAdminCounts(SIM.mode), marks: simMarks(SIM.mode) });
 }));
 
 
@@ -789,21 +794,7 @@ MK_ACCTS.forEach((k) => db.prepare('INSERT OR IGNORE INTO mk_demo_acct(k) VALUES
 db.prepare('UPDATE mk_demo_acct SET bal=0 WHERE bal<0').run(); // repair: practice accounts may never be negative
 // Live escrow: holds the stakes of open trades. A house account the admin cannot transfer from.
 if (!houseRow('escrow')) db.prepare("INSERT INTO users(email,phone,pass_hash,role) VALUES('escrow@system.local','254000000020',?,'house')").run(bcrypt.hashSync(crypto.randomBytes(24).toString('hex'), 10));
-// Chart history is saved so it survives restarts/deploys (before, it lived only in memory and was re-seeded on every start).
-db.exec('CREATE TABLE IF NOT EXISTS sim_hist(mode TEXT PRIMARY KEY, tb INTEGER NOT NULL, a TEXT NOT NULL, h TEXT NOT NULL, l TEXT NOT NULL, saved INTEGER NOT NULL)');
-let simLoaded = false;
-for (const m of ['demo', 'live']) {
-  const r = db.prepare('SELECT * FROM sim_hist WHERE mode=?').get(m);
-  if (!r) continue;
-  try { const S = SIMS[m]; S.a = JSON.parse(r.a); S.H = JSON.parse(r.h); S.L = JSON.parse(r.l); S.TB = r.tb; simLoaded = true; } catch (e) { console.error('sim history load', m, e.message); }
-}
-if (!simLoaded) for (let i = 0; i < 1500; i++) simTickAll();
-function simSave() {
-  for (const m of ['demo', 'live']) { const S = SIMS[m];
-    try { db.prepare('INSERT OR REPLACE INTO sim_hist(mode,tb,a,h,l,saved) VALUES(?,?,?,?,?,?)').run(m, S.TB, JSON.stringify(S.a), JSON.stringify(S.H), JSON.stringify(S.L), Date.now()); }
-    catch (e) { console.error('sim history save', m, e.message); } }
-}
-setInterval(simSave, 30_000);
+for (let i = 0; i < 1500; i++) simTickAll();
 setInterval(simTickAll, 1000);
 const mkLimit = rateLimit({ windowMs: 60_000, limit: 240 });
 const mkModeOf = (m) => simModeOf(m);
@@ -1007,7 +998,6 @@ const server = app.listen(E.PORT || 3000, '0.0.0.0', () => {
 
 // Docker/Render send SIGTERM on deploy: finish requests and close the database cleanly.
 for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => {
-  try { simSave(); } catch (e) { /* best effort */ }
   server.close(() => { try { db.close(); } catch {} process.exit(0); });
   setTimeout(() => process.exit(0), 8000).unref();
 });
