@@ -783,7 +783,7 @@ async function loadWallet(){
   if (!user) return;
   try {
     const [w, t] = await Promise.all([api('/wallet'), api('/wallet/transactions')]);
-    const KIND = { topup:'deposit', agent_in:'deposit', withdraw:'withdrawal', agent_out:'withdrawal', transfer_in:'transfer received', transfer_out:'transfer sent', dev_seed:'test credit', game_stake:'Tradecoin bet', chart_open:'Chart trade opened', chart_close:'Chart trade closed', game_win:'Tradecoin win', game_refund:'Tradecoin refund' }, STX = { success:'completed' };
+    const KIND = { topup:'deposit', agent_in:'deposit', withdraw:'withdrawal', agent_out:'withdrawal', transfer_in:'transfer received', transfer_out:'transfer sent', dev_seed:'test credit', game_stake:'Tradecoin bet', chart_open:'Chart trade opened', chart_close:'Chart trade closed', game_win:'Tradecoin win', game_refund:'Tradecoin refund' }, STX = { success:'completed', awaiting:'awaiting approval', rejected:'returned' };
     W = { balance:w.balance_usd, payout_phone:w.phone_masked, limits:{ minAmount:w.min_usd }, rate:w,
       tx:t.map(x => ({ kind:KIND[x.kind] || x.kind, amount:x.amount, kes:x.kes, receipt:(x.kind === 'withdraw' || x.kind === 'topup') ? x.receipt : null, status:(x.kind === 'withdraw' && x.status === 'failed') ? 'returned' : (STX[x.status] || x.status), created_at:String(x.created_at).replace(' ', 'T') + 'Z' })) };
   } catch (e) {}
@@ -812,9 +812,11 @@ async function pollWithdraw(id, msg){
     const t = await api('/wallet/tx/' + id);
     if (t.status === 'success') { sayTo(msg, 'Confirmed. You have received KES ' + Number(t.kes || 0).toLocaleString() + ' on M-Pesa' + (t.receipt ? ' (Ref ' + t.receipt + ')' : '') + '.', true); loadWallet(); return 'done'; }
     if (t.status === 'failed') { sayTo(msg, 'The withdrawal could not be sent' + (t.reason ? ' (' + t.reason + ')' : '') + '. Nothing was paid out and your money is back in your wallet.'); loadWallet(); return 'done'; }
+    if (t.status === 'rejected') { sayTo(msg, 'Your withdrawal was declined. The money is back in your wallet.'); loadWallet(); return 'done'; }
     if (t.status === 'review') { sayTo(msg, 'We are confirming this withdrawal with M-Pesa. Do not retry. Support will confirm it shortly.'); return 'done'; }
+    if (t.status === 'awaiting') sayTo(msg, 'Waiting for approval. You can close this: the result will show in Transactions.', true);
   }
-  sayTo(msg, 'Still waiting for M-Pesa. Check Transactions in a moment.');
+  sayTo(msg, 'Still waiting. Check Transactions in a moment for the result.');
 }
 async function pollTx(id, msg){
   for (let n = 0; n < 40; n++) {
@@ -845,7 +847,7 @@ function withdrawFlow(body){
   body.append(mkx('p', 'info', 'Withdrawals are paid only to your registered number ' + (W.payout_phone || '') + '. Available: ' + (W.balance == null ? '—' : kes(W.balance)) + '.'), amt.l, est, pw.l, go, msg);
   go.onclick = async () => {
     go.disabled = true; sayTo(msg, '');
-    try { const r = await api('/wallet/withdraw', 'POST', { usd:Number(amt.i.value), password:pw.i.value }); sayTo(msg, 'Withdrawal requested. Waiting for M-Pesa to confirm...', true); go.hidden = true; loadWallet(); await pollWithdraw(r.tx_id, msg); }
+    try { const r = await api('/wallet/withdraw', 'POST', { usd:Number(amt.i.value), password:pw.i.value }); sayTo(msg, 'Withdrawal request sent. It will be paid once it is approved.', true); go.hidden = true; loadWallet(); await pollWithdraw(r.tx_id, msg); }
     catch (e) { sayTo(msg, e.message); go.disabled = false; }
   };
 }
