@@ -345,7 +345,7 @@ app.post('/auth/register', strict, wrap(async (req, res) => {
 }));
 
 app.post('/auth/refresh', auth, wrap(async (req, res) => {
-  res.json({ token: jwt.sign({ uid: req.uid }, E.JWT_SECRET, { expiresIn: E.TOKEN_DAYS ? E.TOKEN_DAYS + 'd' : '30d' }) });
+  res.json({ token: jwt.sign({ uid: req.uid, role: req.role }, E.JWT_SECRET, { expiresIn: E.TOKEN_DAYS ? E.TOKEN_DAYS + 'd' : '30d' }) });
 }));
 app.post('/auth/login', strict, wrap(async (req, res) => {
   const email = String(req.body.email || '').trim().toLowerCase(), key = 'login:' + email;
@@ -355,7 +355,7 @@ app.post('/auth/login', strict, wrap(async (req, res) => {
   if (!u || !ok) { lockFail(key); console.warn('SECURITY: failed login', email, req.ip); throw new Error('Wrong email or password'); }
   lockClear(key);
   if (u.status !== 'active') throw new Error('Account suspended. Contact support.');
-  res.json({ token: jwt.sign({ uid: u.id }, E.JWT_SECRET, { expiresIn: E.TOKEN_DAYS ? E.TOKEN_DAYS + 'd' : '30d' }), role: u.role });
+  res.json({ token: jwt.sign({ uid: u.id, role: u.role }, E.JWT_SECRET, { expiresIn: E.TOKEN_DAYS ? E.TOKEN_DAYS + 'd' : '30d' }), role: u.role });
 }));
 
 app.get('/wallet', auth, wrap(async (req, res) => {
