@@ -55,24 +55,44 @@
   @keyframes wp{0%{transform:translateY(14px);opacity:0}18%{transform:none;opacity:1}82%{transform:none;opacity:1}100%{transform:translateY(-10px);opacity:0}}
   #ibar{width:180px;height:3px;background:#222;margin-top:14px;border-radius:3px;overflow:hidden}#ibar b{display:block;height:100%;width:0;background:linear-gradient(90deg,#3b82f6,#a855f7,#22c55e);animation:ld 6.5s linear forwards}@keyframes ld{to{width:100%}}
   #iskip{position:absolute;bottom:22px;background:none;border:0;color:#777;font-size:13px}
-  /* bottom navigation, segmented sub-tabs, Studio */
-  #app { padding-bottom:74px; max-width:640px; margin:0 auto; }
-  #grp:empty { display:none; }
-  #grp { position:fixed; left:0; right:0; bottom:0; z-index:20; display:flex; gap:0; background:var(--card); border-top:1px solid var(--line); padding:4px 4px calc(6px + env(safe-area-inset-bottom,0px)); max-width:640px; margin:0 auto; overflow:visible; }
-  #grp button { flex:1; min-width:0; border:0; background:none; border-radius:0; display:flex; flex-direction:column; align-items:center; gap:1px; font-size:12px; color:var(--mute); padding:6px 0; position:relative; }
-  #grp button b { font-size:19px; font-weight:400; line-height:1.1; } #grp button.on { background:none; color:#fff; font-weight:700; } #grp button.on b { color:var(--green); }
-  #grp .dot { position:absolute; top:1px; left:56%; background:var(--red); color:#fff; border-radius:10px; font-size:11px; padding:0 5px; min-width:17px; line-height:16px; }
-  #nav { display:flex; gap:4px; margin:6px 0 12px; padding:4px; background:var(--card); border:1px solid var(--line); border-radius:12px; overflow-x:auto; }
-  #nav button { flex:1 0 auto; border:0; background:none; color:var(--mute); font-size:14px; padding:8px 10px; border-radius:9px; } #nav button.on { background:var(--green); color:#04120a; font-weight:700; } #nav:empty { display:none; }
-  #topbar { display:flex; justify-content:space-between; align-items:center; margin:2px 0 4px; } #topbar b { font-size:20px; } #topbar button { padding:6px 12px; }
-  #studio { position:fixed; inset:0; z-index:100; background:var(--bg); display:flex; flex-direction:column; }
-  .stop { display:flex; gap:6px; align-items:center; padding:calc(8px + env(safe-area-inset-top,0px)) 10px 8px; border-bottom:1px solid var(--line); background:var(--card); }
-  .sstage { flex:1; min-height:0; display:flex; justify-content:center; padding:10px; overflow:auto; background:#0b0b0b; }
-  #sbox { position:absolute; border:2px solid #3b82f6; border-radius:2px; cursor:move; touch-action:none; z-index:3; } #sbox i { position:absolute; right:-9px; bottom:-9px; width:22px; height:22px; background:#3b82f6; border:2px solid #fff; border-radius:50%; cursor:nwse-resize; }
-  #ssheet { background:var(--card); border-top:1px solid var(--line); padding:10px 12px; max-height:36%; overflow:auto; }
-  .sf { display:grid; grid-template-columns:96px 1fr; gap:8px; align-items:center; margin:6px 0; } .sf input[type=range] { width:100%; } .sf input[type=color] { width:100%; height:36px; padding:2px; } .sf select { width:100%; padding:10px; background:#000; color:#fff; border:1px solid var(--line); border-radius:8px; }
-  .srow { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:6px; }
-  .srail { display:flex; gap:6px; padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px)); border-top:1px solid var(--line); background:var(--card); overflow-x:auto; } .srail button { white-space:nowrap; }
+
+  /* ===== New layout: sidebar workspace (replaces top tabs) ===== */
+  :root { --bg:#0d1220; --card:#151c2f; --line:#25304a; --text:#eef1f9; --mute:#97a3bd; --accent:#7c8cff; --green:#2fd08a; --red:#ff6b78; --amber:#f2b84b; }
+  body { background:var(--bg); }
+  input, select { background:#0b1020; } button { background:#1d2742; } button.go { background:var(--accent); color:#0b1020; } .row button.on { background:var(--accent); color:#0b1020; }
+  .card { border-radius:16px; background:var(--card); } h1 { font-size:22px; }
+  #shell { display:flex; min-height:100vh; } #shell.hide { display:none; }
+  #side { position:fixed; z-index:40; top:0; bottom:0; left:0; width:260px; background:#0a0f1c; border-right:1px solid var(--line); display:flex; flex-direction:column; padding:calc(14px + env(safe-area-inset-top,0px)) 12px calc(12px + env(safe-area-inset-bottom,0px)); transform:translateX(-102%); transition:transform .22s; overflow-y:auto; }
+  #side.open { transform:none; } #scrim { position:fixed; inset:0; z-index:39; background:rgba(0,0,0,.55); display:none; } #scrim.open { display:block; }
+  .sbrand { font-weight:800; font-size:18px; letter-spacing:-.3px; padding:4px 8px 12px; } .sbrand span { color:var(--accent); }
+  #jump { margin:0 0 8px; padding:10px 12px; font-size:14px; }
+  .sg { margin-top:12px; font-size:12px; color:var(--mute); padding:0 8px 4px; }
+  #side .ni { display:flex; align-items:center; gap:10px; width:100%; text-align:left; background:none; border-radius:10px; padding:10px 10px; color:var(--text); font-weight:500; margin:1px 0; }
+  #side .ni b { width:22px; text-align:center; color:var(--mute); font-weight:400; } #side .ni.on { background:#1b2542; color:#fff; font-weight:700; } #side .ni.on b { color:var(--accent); }
+  #side .ni.ed { border:1px dashed #3a4a78; } #side .ni .bd { margin-left:auto; background:var(--red); color:#fff; border-radius:10px; font-size:11px; padding:0 7px; line-height:18px; }
+  #side .out { margin-top:auto; } #content { flex:1; min-width:0; }
+  #appbar { position:sticky; top:0; z-index:30; display:flex; align-items:center; gap:10px; padding:calc(10px + env(safe-area-inset-top,0px)) 14px 10px; background:rgba(13,18,32,.92); backdrop-filter:blur(8px); border-bottom:1px solid var(--line); }
+  #appbar h2 { margin:0; font-size:19px; flex:1; } #menu { padding:8px 12px; font-size:18px; line-height:1; } #bell { position:relative; padding:8px 12px; } #bell .bd { position:absolute; top:-4px; right:-4px; background:var(--red); color:#fff; border-radius:10px; font-size:11px; padding:0 6px; line-height:17px; }
+  #pagebody { max-width:900px; margin:0 auto; padding:16px 14px 40px; }
+  @media (min-width:900px) { #side { transform:none; } #scrim { display:none!important; } #content { margin-left:260px; } #menu { display:none; } }
+  /* ===== Editor ===== */
+  #studio { position:fixed; inset:0; z-index:100; background:#0b0f1a; display:flex; flex-direction:column; }
+  .stop { display:flex; gap:6px; align-items:center; padding:calc(8px + env(safe-area-inset-top,0px)) 10px 8px; background:#10162a; border-bottom:1px solid var(--line); } .stop select { width:auto; margin:0; padding:9px; } .sttl { margin-left:6px; font-size:15px; }
+  .sbody { flex:1; min-height:0; display:grid; grid-template-rows:minmax(0,1fr) minmax(0,38%) auto; grid-template-areas:"stage" "panel" "rail"; }
+  .sstage { grid-area:stage; overflow:auto; display:flex; justify-content:center; padding:12px; background:repeating-conic-gradient(#0e1424 0 25%,#0b101d 0 50%) 0 0/22px 22px; }
+  #sfr { position:relative; width:360px; flex:none; height:100%; min-height:420px; } #spv { width:100%; height:100%; border:0; border-radius:12px; background:#000; box-shadow:0 8px 30px rgba(0,0,0,.5); }
+  #sbox { position:absolute; border:2px solid #5b8cff; cursor:move; touch-action:none; z-index:3; } #sbox i { position:absolute; right:-10px; bottom:-10px; width:22px; height:22px; background:#5b8cff; border:2px solid #fff; border-radius:50%; cursor:nwse-resize; }
+  #sfloat { position:absolute; z-index:4; display:flex; gap:4px; align-items:center; background:#fff; color:#000; border-radius:10px; padding:4px; box-shadow:0 4px 18px rgba(0,0,0,.5); } #sfloat.hide { display:none; }
+  #sfloat button { background:#eef0f6; color:#111; padding:6px 9px; font-size:13px; } #sfloat input[type=color] { width:34px; height:32px; padding:0; margin:0; border:0; background:none; }
+  #spanel { grid-area:panel; overflow:auto; padding:10px 12px; background:var(--card); border-top:1px solid var(--line); }
+  .srailv { grid-area:rail; display:flex; background:#10162a; border-top:1px solid var(--line); padding:4px 4px calc(6px + env(safe-area-inset-bottom,0px)); }
+  .srailv button { flex:1; display:flex; flex-direction:column; align-items:center; gap:1px; background:none; font-size:12px; color:var(--mute); padding:6px 0; } .srailv b { font-size:19px; font-weight:400; } .srailv button.on { color:#fff; } .srailv button.on b { color:var(--accent); }
+  @media (min-width:900px) { .sbody { grid-template-rows:none; grid-template-columns:68px 300px minmax(0,1fr); grid-template-areas:"rail panel stage"; } .srailv { flex-direction:column; border-top:0; border-right:1px solid var(--line); padding:8px 4px; } .srailv button { flex:none; padding:10px 0; } #spanel { border-top:0; border-right:1px solid var(--line); } }
+  .sh { font-size:12px; color:var(--mute); margin:12px 0 6px; } .sh:first-child { margin-top:2px; } .chips { display:flex; flex-wrap:wrap; gap:6px; margin:4px 0; } .chips label { display:flex; align-items:center; gap:6px; font-size:14px; } .chips input { width:auto; margin:0; }
+  .sf { display:grid; grid-template-columns:96px 1fr; gap:8px; align-items:center; margin:6px 0; } .sf input[type=range] { width:100%; } .sf input[type=color] { width:100%; height:36px; padding:2px; } .sf input[type=checkbox] { width:auto; }
+  #spanel select { width:100%; padding:10px; border:1px solid var(--line); border-radius:8px; color:var(--text); }
+  .pos { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; } .pos label { font-size:11px; color:var(--mute); } .pos input { padding:8px 4px; font-size:14px; text-align:center; }
+  .ly { display:flex; gap:4px; margin:4px 0; } .ly button:first-child { flex:1; text-align:left; } .ly.on button:first-child { background:#26335c; }
   #stoast { position:absolute; left:50%; bottom:110px; transform:translateX(-50%); background:#fff; color:#000; padding:8px 14px; border-radius:20px; font-size:13px; opacity:0; transition:opacity .2s; pointer-events:none; z-index:9; max-width:90%; text-align:center; } #stoast.on { opacity:1; }
 </style>
 </head>
@@ -92,13 +112,16 @@ var t=setTimeout(n,500);it.addEventListener("click",end);setTimeout(end,14000)})
     <div class="err" id="loginErr"></div>
   </div>
 
-  <nav id="grp"></nav>
-  <div id="app" class="hide">
-    <div id="topbar"></div>
-    <nav id="nav"></nav>
-    <div class="err" id="msg"></div>
-    <div id="view"></div>
-  </div>
+</main>
+<div id="scrim"></div>
+<div id="shell" class="hide">
+  <aside id="side"></aside>
+  <section id="content">
+    <header id="appbar"><button id="menu" aria-label="Menu">☰</button><h2 id="ttl"></h2><button id="bell" aria-label="Approvals"></button></header>
+    <div id="pagebody"><div class="err" id="msg"></div><div id="view"></div></div>
+  </section>
+</div>
+<main style="display:none">
 </main>
 
 <script>
@@ -138,30 +161,33 @@ async function login() {
 let ROLE = 'admin';
 async function start() {
   try { ROLE = (await api('/agent/me')).role; } catch (e) { token = null; try { localStorage.removeItem('adminToken'); sessionStorage.removeItem('adminToken'); } catch (x) {} return; }
-  $('#login').classList.add('hide'); $('#app').classList.remove('hide');
-  // Agents only see the Approvals tab.
+  $('#login').classList.add('hide'); $('.brand') && $('.brand').classList.add('hide'); $('#shell').classList.remove('hide');
   show(ROLE === 'agent' ? 'approvals' : 'summary');
 }
 
-// Tabs are grouped: top row = group, second row = the tabs inside it (most used first).
-const NAMES = { summary: 'Summary', approvals: 'Approvals', txs: 'Transactions', transfer: 'Transfer', treasury: 'Treasury', agent: 'Agent', users: 'Users', signature: 'Agents & signature', market: 'Market', site: 'Settings', editor: 'Editor', storage: 'Storage', log: 'Log' };
-const groups = () => ROLE === 'agent' ? [['Approvals', ['approvals']]] : [['Overview', ['summary', 'approvals', 'txs']], ['Money', ['transfer', 'treasury', 'agent']], ['People', ['users', 'signature']], ['Market', ['market']], ['Site', ['site', 'editor', 'storage', 'log']]];
-function buildNav(v) {
-  const gs = groups(), gi = Math.max(0, gs.findIndex((g) => g[1].includes(v)));
-  const ICON = { Overview: '⌂', Money: '¤', People: '☺', Market: '↗', Site: '✎', Approvals: '✓' };
-  $('#grp').innerHTML = gs.map((g, i) => `<button data-g="${g[1][0]}" class="${i === gi ? 'on' : ''}"><b>${ICON[g[0]] || '•'}</b>${g[0] === 'Overview' ? 'Home' : g[0]}${g[0] === 'Overview' && window.PENDING ? `<span class="dot">${window.PENDING}</span>` : ''}</button>`).join('');
-  $('#topbar').innerHTML = `<b>${gs[gi][0] === 'Overview' ? 'Home' : gs[gi][0]}</b><button id="logout">Log out</button>`;
-  const subs = gs[gi][1];
-  $('#nav').innerHTML = subs.length > 1 ? subs.map((k) => `<button data-v="${k}" class="${k === v ? 'on' : ''}">${NAMES[k]}</button>`).join('') : '';
+// Sidebar workspace: every page is one tap away (no sub-tab rows).
+const NAMES = { summary: 'Dashboard', approvals: 'Approvals', txs: 'Transactions', transfer: 'Transfer', treasury: 'Treasury', agent: 'Agent desk', users: 'Users', signature: 'Agents & signature', market: 'Market', editor: 'Website editor', storage: 'Storage', log: 'Activity log' };
+const NAV = [['Overview', [['summary', '▦'], ['approvals', '✓'], ['txs', '⇄']]], ['Money', [['transfer', '↔'], ['treasury', '▣'], ['agent', '☎']]], ['People', [['users', '☺'], ['signature', '✍']]], ['Market', [['market', '↗']]], ['Design', [['editor', '✦']]], ['System', [['storage', '◉'], ['log', '☰']]]];
+const navFor = () => ROLE === 'agent' ? [['Work', [['approvals', '✓']]]] : NAV;
+function buildNav(v, q) {
+  q = (q || '').toLowerCase();
+  $('#side').innerHTML = `<div class="sbrand">Trade<span>coin</span> admin</div><input id="jump" placeholder="Jump to…" value="${esc(q)}" autocomplete="off">` +
+    navFor().map(([g, items]) => { const its = items.filter(([k]) => !q || NAMES[k].toLowerCase().includes(q)); return its.length ? `<div class="sg">${g}</div>` + its.map(([k, ic]) => `<button class="ni ${k === v ? 'on' : ''} ${k === 'editor' ? 'ed' : ''}" data-v="${k}"><b>${ic}</b>${NAMES[k]}${k === 'approvals' && window.PENDING ? `<span class="bd">${window.PENDING}</span>` : ''}</button>`).join('') : ''; }).join('') +
+    '<button class="ni out" id="logout"><b>⏻</b>Log out</button>';
+  $('#ttl').textContent = NAMES[v] || '';
+  $('#bell').innerHTML = window.PENDING ? `🔔<span class="bd">${window.PENDING}</span>` : '🔔'; $('#bell').dataset.v = 'approvals';
+  if (q) { const f = $('#jump'); f.focus(); f.setSelectionRange(q.length, q.length); }
 }
+function closeSide() { $('#side').classList.remove('open'); $('#scrim').classList.remove('open'); }
 function show(v) {
   if (v !== 'market') clearInterval(admTimer);
-  window.CURV = v; buildNav(v);
+  window.CURV = v; buildNav(v); closeSide();
   api('/agent/withdrawals').then((l) => { if (window.PENDING !== l.length) { window.PENDING = l.length; if (window.CURV === v) buildNav(v); } }).catch(() => {});
   say('');
-  ({ summary, approvals, signature, users, agent, transfer, treasury, market, txs, log, site, editor, storage }[v])().catch((e) => say(e.message));
+  ({ summary, approvals, signature, users, agent, transfer, treasury, market, txs, log, editor, storage }[v])().catch((e) => say(e.message));
 }
-
+document.addEventListener('input', (e) => { if (e.target.id === 'jump') buildNav(window.CURV, e.target.value); });
+document.addEventListener('click', (e) => { if (e.target.closest('#menu')) { $('#side').classList.add('open'); $('#scrim').classList.add('open'); } if (e.target.id === 'scrim') closeSide(); });
 
 /* ---- Withdrawal approvals + signature board ---- */
 // 20x20 grid. Boxes are numbered 0-399 (row*20+col). The order of taps is the signature. Tap a box again to remove it.
@@ -222,32 +248,33 @@ function openSign(id) {
 }
 
 /* ---- Visual editor: pick any element in the live preview, change text/colours/size/visibility, then publish ---- */
-/* ---- Studio: full-screen visual editor for the public site (tap, drag, resize, recolour, add blocks, publish) ---- */
+/* ---- Editor: Canva-style website editor (own section). Tap/drag/resize the real page, add text, buttons, shapes and ready-made blocks, then publish. ---- */
 async function editor() {
-  $('#view').innerHTML = `<div class="card"><b>Studio</b><div class="mute">Design the site like in Canva: tap anything on the live preview, drag it, pull the blue corner to resize, change colours, text and fonts, and add your own text, buttons and shapes. Nothing goes live until you press Publish.</div>
-    <button class="go" style="width:100%;margin-top:10px" data-act="studio">Open Studio</button></div>`;
+  $('#view').innerHTML = `<div class="card"><b>Website editor</b><div class="mute">A full-screen design workspace for your public site: a live preview in the middle, tools on the side, and a floating toolbar on whatever you select.</div>
+    <button class="go" style="width:100%;margin-top:12px" data-act="studio">Open the editor</button></div>`;
+  openStudio();
 }
 async function openStudio() {
   const c = await fetch('/site/config').then((r) => r.json()).catch(() => ({ layout: 1 }));
   const css0 = c.css || '', m = css0.match(/\/\*ED:([A-Za-z0-9+/=]+)\*\//);
-  let rules = {}, blocks = (c.blocks || []).map((b) => ({ ...b })), vars = { ...(c.vars || {}) }, font = '', lay = c.layout || 1, hist = [], redo = [], sel = null, selEl = null, panel = 'item', nid = 1000, wide = false;
+  let rules = {}, blocks = (c.blocks || []).map((b) => ({ ...b })), vars = { ...(c.vars || {}) }, font = '', lay = c.layout || 1, hist = [], redo = [], sel = null, selEl = null, tab = 'add', nid = 1000, W = 360;
   if (m) { try { const d = JSON.parse(decodeURIComponent(escape(atob(m[1])))); rules = d.rules || {}; font = d.font || ''; } catch (e) {} }
   blocks.forEach((b) => { nid = Math.max(nid, b.id + 1); });
   const baseCss = css0.replace(/\/\*ED-START\*\/[\s\S]*?\/\*ED-END\*\//, '').trim();
   const FONTS = { '': 'Default', 'system-ui,sans-serif': 'Clean sans', 'Georgia,serif': 'Serif', '"Trebuchet MS",sans-serif': 'Friendly', '"Courier New",monospace': 'Typewriter' };
   document.getElementById('studio')?.remove();
   const st = document.createElement('div'); st.id = 'studio';
-  st.innerHTML = `<div class="stop"><button data-s="close">Close</button><button data-s="undo" aria-label="Undo">↶</button><button data-s="redo" aria-label="Redo">↷</button><span style="flex:1"></span><button data-s="dev">Phone</button><button class="go" data-s="pub">Publish</button></div>
-    <div class="sstage"><div id="sfr" style="width:360px;height:100%;position:relative"><iframe id="spv" src="/?edit=1&layout=${lay}" style="width:100%;height:100%;border:0;border-radius:10px;background:#000"></iframe><div id="sbox" class="hide"><i id="sh"></i></div></div></div>
-    <div id="ssheet"></div>
-    <div class="srail"><button data-add="text">+ Text</button><button data-add="btn">+ Button</button><button data-add="box">+ Shape</button><button data-p="site">Whole site</button><button data-p="item">Selected</button></div><div id="stoast"></div>`;
+  st.innerHTML = `<div class="stop"><button data-s="close">Close</button><button data-s="undo" aria-label="Undo">↶</button><button data-s="redo" aria-label="Redo">↷</button><b class="sttl">Website editor</b><span style="flex:1"></span>
+    <select data-s="dev"><option value="360">Phone</option><option value="560">Tablet</option><option value="900">Desktop</option></select><button class="go" data-s="pub">Publish</button></div>
+    <div class="sbody"><div class="srailv"><button data-t="add"><b>＋</b>Add</button><button data-t="style"><b>◐</b>Style</button><button data-t="layers"><b>☰</b>Layers</button><button data-t="site"><b>⚙</b>Site</button></div>
+    <div id="spanel"></div><div class="sstage"><div id="sfr"><iframe id="spv" src="/?edit=1&layout=${lay}"></iframe><div id="sbox" class="hide"><i id="sh"></i></div><div id="sfloat" class="hide"></div></div></div></div><div id="stoast"></div>`;
   document.body.appendChild(st);
-  const $s = (q) => st.querySelector(q), fr = $s('#spv'), box = $s('#sbox');
+  const $s = (q) => st.querySelector(q), fr = $s('#spv'), box = $s('#sbox'), fl = $s('#sfloat'), pn = $s('#spanel');
   const doc = () => { try { return fr.contentDocument; } catch (e) { return null; } };
   const toast = (t) => { const e = $s('#stoast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 2200); };
   const snap = () => JSON.stringify({ rules, blocks, vars, font, lay });
   const push = () => { hist.push(snap()); redo = []; if (hist.length > 60) hist.shift(); };
-  const restore = (s) => { const o = JSON.parse(s); rules = o.rules; blocks = o.blocks; vars = o.vars; font = o.font; lay = o.lay; sel = null; selEl = null; paint(); place(); sheet(); };
+  const restore = (s) => { const o = JSON.parse(s); rules = o.rules; blocks = o.blocks; vars = o.vars; font = o.font; lay = o.lay; sel = null; paint(); place(); panel(); };
   const ruleCss = () => Object.entries(rules).map(([s, r]) => {
     const p = []; if (r.hide) p.push('display:none'); if (r.color) p.push('color:' + r.color); if (r.bg) p.push('background:' + r.bg); if (r.size) p.push('font-size:' + r.size + 'px'); if (r.bold) p.push('font-weight:700'); if (r.radius !== undefined && r.radius !== '') p.push('border-radius:' + r.radius + 'px');
     if (r.dx || r.dy) p.push('translate:' + (r.dx || 0) + 'px ' + (r.dy || 0) + 'px'); if (r.w) p.push('width:' + r.w + 'px;box-sizing:border-box'); if (r.h) p.push('height:' + r.h + 'px');
@@ -261,14 +288,20 @@ async function openStudio() {
     for (const k in vars) d.documentElement.style.setProperty('--' + k, vars[k]);
     if (fr.contentWindow.__renderBlocks) fr.contentWindow.__renderBlocks(blocks);
   }
-  const blk = () => blocks.find((b) => b.id === sel?.id);
-  function place() { // draw the selection box over the selected element
+  const blk = () => (sel && sel.k === 'blk') ? blocks.find((b) => b.id === sel.id) : null;
+  const css = () => (sel && sel.k === 'css') ? (rules[sel.q] = rules[sel.q] || {}) : null;
+  const hex = (rgb) => { const n = String(rgb).match(/\d+/g); return n && n.length >= 3 ? '#' + n.slice(0, 3).map((x) => (+x).toString(16).padStart(2, '0')).join('') : '#000000'; };
+  const col6 = (v, d) => (v && v[0] === '#' && v.length >= 7) ? v.slice(0, 7) : d;
+  function place() {
     const d = doc(); selEl = null;
-    if (!sel || !d) return box.classList.add('hide');
+    if (!sel || !d) { box.classList.add('hide'); fl.classList.add('hide'); return; }
     selEl = sel.k === 'blk' ? d.querySelector(`[data-blk="${sel.id}"]`) : (() => { try { return d.querySelector(sel.q); } catch (e) { return null; } })();
-    if (!selEl) return box.classList.add('hide');
-    const r = selEl.getBoundingClientRect(); box.classList.remove('hide');
-    Object.assign(box.style, { left: r.left + 'px', top: r.top + 'px', width: Math.max(r.width, 20) + 'px', height: Math.max(r.height, 20) + 'px' });
+    if (!selEl) { box.classList.add('hide'); fl.classList.add('hide'); return; }
+    const r = selEl.getBoundingClientRect(), w = Math.max(r.width, 20), h = Math.max(r.height, 20);
+    box.classList.remove('hide'); Object.assign(box.style, { left: r.left + 'px', top: r.top + 'px', width: w + 'px', height: h + 'px' });
+    const b = blk(), cs = d.defaultView.getComputedStyle(selEl), rr = rules[sel.q] || {};
+    fl.innerHTML = `<input type="color" data-fl="fill" value="${b ? col6(b.fill, '#2b6aee') : (rr.bg || hex(cs.backgroundColor))}" aria-label="Fill"><input type="color" data-fl="col" value="${b ? col6(b.col, '#ffffff') : (rr.color || hex(cs.color))}" aria-label="Text colour"><button data-fl="smaller">A−</button><button data-fl="bigger">A+</button>${b ? '<button data-fl="dup">⧉</button><button data-fl="del">🗑</button>' : '<button data-fl="hide">Hide</button>'}`;
+    fl.classList.remove('hide'); Object.assign(fl.style, { left: Math.max(0, Math.min(r.left, fr.clientWidth - 230)) + 'px', top: (r.top > 52 ? r.top - 48 : r.top + h + 8) + 'px' });
   }
   const selOf = (el, d) => {
     const parts = [];
@@ -282,97 +315,122 @@ async function openStudio() {
     }
     return parts.join(' > ');
   };
-  const hex = (rgb) => { const n = String(rgb).match(/\d+/g); return n && n.length >= 3 ? '#' + n.slice(0, 3).map((x) => (+x).toString(16).padStart(2, '0')).join('') : '#000000'; };
-  const R = () => (sel && sel.k === 'css') ? (rules[sel.q] = rules[sel.q] || {}) : null;
-  const setR = (k, v) => { const r = R(); if (!r) return; if (v === '' || v === false || v === undefined || v === 0 && (k === 'dx' || k === 'dy')) delete r[k]; else r[k] = v; if (!Object.keys(r).length) delete rules[sel.q]; paint(); place(); };
+  const setR = (k, v) => { const r = css(); if (!r) return; if (v === '' || v === false || v === undefined) delete r[k]; else r[k] = v; if (!Object.keys(r).length) delete rules[sel.q]; paint(); place(); };
   const setB = (k, v) => { const b = blk(); if (b) { b[k] = v; paint(); place(); } };
-  function sheet() {
-    const s = $s('#ssheet'), rg = (l, k, a, b, v, stp) => `<div class="sf"><span>${l}</span><input type="range" min="${a}" max="${b}" step="${stp || 1}" value="${v}" data-k="${k}"></div>`;
-    if (panel === 'site') {
-      s.innerHTML = `<div class="sf"><span>Accent</span><input type="color" data-v="accent" value="${vars.accent || '#2b6aee'}"></div><div class="sf"><span>Buy</span><input type="color" data-v="buy" value="${vars.buy || '#2b6aee'}"></div><div class="sf"><span>Sell</span><input type="color" data-v="sell" value="${vars.sell || '#ea3b44'}"></div><div class="sf"><span>Background</span><input type="color" data-v="bg" value="${vars.bg || '#18171a'}"></div>
-        <div class="sf"><span>Font</span><select data-f="font">${Object.entries(FONTS).map(([k, n]) => `<option value="${esc(k)}" ${k === font ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
-        <div class="sf"><span>Layout</span><select data-f="lay">${LAYOUTS.map((n, i) => `<option value="${i + 1}" ${lay === i + 1 ? 'selected' : ''}>${i + 1}. ${n}</option>`).join('')}</select></div>`; return;
+  const bottom = () => blocks.reduce((n, b) => Math.max(n, b.y + b.h + 12), 90);
+  const mk = (t, o) => ({ id: nid++, t, x: 40, y: bottom(), w: 200, h: 40, fill: 'transparent', col: '#ffffff', fs: 16, r: 0, o: 1, txt: '', ...o });
+  const PRESETS = {
+    text: [['Heading', () => [mk('btn', { w: 300, h: 44, fs: 28, txt: 'Add a heading' })]], ['Subheading', () => [mk('btn', { w: 300, h: 34, fs: 18, txt: 'Add a subheading' })]], ['Body text', () => [mk('text', { w: 300, h: 60, fs: 15, txt: 'Write something here' })]]],
+    shapes: [['Rectangle', () => [mk('box', { w: 160, h: 90, fill: '#f5b83d', r: 8 })]], ['Rounded card', () => [mk('box', { w: 300, h: 120, fill: '#1d2433', r: 22 })]], ['Circle', () => [mk('box', { w: 100, h: 100, fill: '#2b6aee', r: 60 })]], ['Pill', () => [mk('box', { w: 200, h: 48, fill: '#12a150', r: 60 })]], ['Line', () => [mk('box', { w: 280, h: 3, fill: '#ffffff' })]]],
+    buttons: [['Blue button', () => [mk('btn', { w: 240, h: 48, fill: '#2b6aee', r: 12, txt: 'Get started' })]], ['Green button', () => [mk('btn', { w: 240, h: 48, fill: '#12a150', r: 12, txt: 'Deposit now' })]], ['Red button', () => [mk('btn', { w: 240, h: 48, fill: '#d83a49', r: 12, txt: 'Withdraw' })]]],
+    blocks: [['Banner', () => { const y = bottom(); return [mk('box', { x: 16, y, w: 328, h: 110, fill: '#d83a49', r: 16 }), mk('btn', { x: 32, y: y + 30, w: 296, h: 50, fs: 22, txt: 'Your headline here' })]; }],
+      ['Card + button', () => { const y = bottom(); return [mk('box', { x: 16, y, w: 328, h: 150, fill: '#1d2433', r: 18 }), mk('btn', { x: 32, y: y + 16, w: 296, h: 36, fs: 20, txt: 'Card title' }), mk('text', { x: 32, y: y + 58, w: 296, h: 40, fs: 14, txt: 'Short description goes here.' }), mk('btn', { x: 32, y: y + 100, w: 296, h: 40, fill: '#2b6aee', r: 10, txt: 'Learn more' })]; }],
+      ['Call to action', () => { const y = bottom(); return [mk('box', { x: 16, y, w: 328, h: 90, fill: '#2b6aee', r: 14 }), mk('btn', { x: 32, y: y + 20, w: 296, h: 50, fs: 20, txt: 'Join today' })]; }]]
+  };
+  function panel() {
+    st.querySelectorAll('.srailv button').forEach((b) => b.classList.toggle('on', b.dataset.t === tab));
+    const rg = (l, a, k, lo, hi, v, stp, kind) => `<div class="sf"><span>${l}</span><input type="range" min="${lo}" max="${hi}" step="${stp || 1}" value="${v}" data-${kind}="${k}"></div>`;
+    if (tab === 'add') {
+      pn.innerHTML = Object.entries(PRESETS).map(([g, items]) => `<div class="sh">${{ text: 'Text', shapes: 'Shapes', buttons: 'Buttons', blocks: 'Ready-made blocks' }[g]}</div><div class="chips">${items.map((it, i) => `<button data-pre="${g}:${i}">${it[0]}</button>`).join('')}</div>`).join('') + '<div class="mute" style="margin-top:10px">Items you add appear at the top of the Home screen. Drag them anywhere.</div>';
+    } else if (tab === 'layers') {
+      pn.innerHTML = `<div class="sh">Added items (top first)</div>` + ([...blocks].reverse().map((b) => `<div class="ly ${sel && sel.k === 'blk' && sel.id === b.id ? 'on' : ''}"><button data-ls="${b.id}">${b.t === 'box' ? '▭' : 'T'} ${esc((b.txt || b.t).slice(0, 22))}</button><button data-lz="${b.id}:1">▲</button><button data-lz="${b.id}:-1">▼</button><button class="bad" data-ld="${b.id}">✕</button></div>`).join('') || '<div class="mute">Nothing added yet.</div>') +
+        `<div class="sh">Edits on the page</div>` + (Object.keys(rules).map((q) => `<div class="ly ${sel && sel.k === 'css' && sel.q === q ? 'on' : ''}"><button data-lq="${esc(q)}">${esc(q.length > 26 ? '…' + q.slice(-26) : q)}</button><button class="bad" data-lr="${esc(q)}">✕</button></div>`).join('') || '<div class="mute">No page edits yet.</div>');
+    } else if (tab === 'site') {
+      pn.innerHTML = `<div class="sh">Colours</div>${[['accent', 'Accent', '#2b6aee'], ['buy', 'Buy', '#2b6aee'], ['sell', 'Sell', '#ea3b44'], ['bg', 'Background', '#18171a']].map(([k, l, d]) => `<div class="sf"><span>${l}</span><input type="color" data-v="${k}" value="${vars[k] || d}"></div>`).join('')}
+        <div class="sh">Font</div><select data-f="font">${Object.entries(FONTS).map(([k, n]) => `<option value="${esc(k)}" ${k === font ? 'selected' : ''}>${n}</option>`).join('')}</select>
+        <div class="sh">Page layout</div><select data-f="lay">${LAYOUTS.map((n, i) => `<option value="${i + 1}" ${lay === i + 1 ? 'selected' : ''}>${i + 1}. ${n}</option>`).join('')}</select>`;
+    } else if (!sel) {
+      pn.innerHTML = '<div class="mute" style="padding-top:6px">Tap anything in the preview to style it. Drag to move, pull the round handle to resize. Use Add for text, buttons, shapes and ready-made blocks.</div>';
+    } else if (sel.k === 'blk') {
+      const b = blk(); if (!b) { pn.innerHTML = ''; return; }
+      pn.innerHTML = `${b.t !== 'box' ? `<div class="sf"><span>Text</span><input type="text" value="${esc(b.txt)}" data-b="txt"></div>` : ''}<div class="sf"><span>Fill</span><input type="color" value="${col6(b.fill, '#ffffff')}" data-b="fill"></div><div class="sf"><span>Transparent</span><input type="checkbox" ${b.fill === 'transparent' ? 'checked' : ''} data-b="tr"></div><div class="sf"><span>Text colour</span><input type="color" value="${col6(b.col, '#ffffff')}" data-b="col"></div>
+        ${rg('Text size', 0, 'fs', 8, 80, b.fs, 1, 'b')}${rg('Corners', 0, 'r', 0, 80, b.r, 1, 'b')}${rg('Opacity', 0, 'o', 0.1, 1, b.o, 0.05, 'b')}
+        <div class="sh">Position and size</div><div class="pos">${['x', 'y', 'w', 'h'].map((k) => `<label>${k.toUpperCase()}<input type="number" value="${Math.round(b[k])}" data-b="${k}"></label>`).join('')}</div>
+        <div class="chips"><button data-op="front">Bring forward</button><button data-op="back">Send back</button><button data-op="dup">Duplicate</button><button class="bad" data-op="del">Delete</button></div>`;
+    } else {
+      const r = rules[sel.q] || {}, cs = selEl ? selEl.ownerDocument.defaultView.getComputedStyle(selEl) : null, leaf = selEl && !selEl.children.length;
+      pn.innerHTML = `<div class="mute" style="word-break:break-all">${esc(sel.q)}</div>${leaf ? `<div class="sf"><span>Text</span><input type="text" value="${esc(r.text !== undefined ? r.text : selEl.textContent.trim())}" data-r="text"></div>` : ''}
+        <div class="sf"><span>Text colour</span><input type="color" value="${r.color || (cs ? hex(cs.color) : '#ffffff')}" data-r="color"></div><div class="sf"><span>Background</span><input type="color" value="${r.bg || (cs ? hex(cs.backgroundColor) : '#000000')}" data-r="bg"></div>
+        ${rg('Text size', 0, 'size', 8, 80, r.size || (cs ? parseInt(cs.fontSize, 10) : 16), 1, 'r')}${rg('Corners', 0, 'radius', 0, 60, r.radius !== undefined ? r.radius : (cs ? parseInt(cs.borderRadius, 10) || 0 : 0), 1, 'r')}
+        <div class="chips"><label><input type="checkbox" data-c="bold" ${r.bold ? 'checked' : ''}> Bold</label><label><input type="checkbox" data-c="hide" ${r.hide ? 'checked' : ''}> Hide</label><button data-op="reset">Remove my edits</button></div>`;
     }
-    if (!sel) { s.innerHTML = '<div class="mute">Tap anything on the preview to select it. Drag it to move, pull the blue corner to resize. Use + Text, + Button, + Shape to add your own.</div>'; return; }
-    if (sel.k === 'blk') {
-      const b = blk(); if (!b) return;
-      s.innerHTML = `${b.t !== 'box' ? `<div class="sf"><span>Text</span><input type="text" value="${esc(b.txt)}" data-b="txt"></div>` : ''}<div class="sf"><span>Fill</span><input type="color" value="${b.fill[0] === '#' ? b.fill : '#ffffff'}" data-b="fill"></div><div class="sf"><span>Text colour</span><input type="color" value="${b.col[0] === '#' ? b.col : '#ffffff'}" data-b="col"></div>
-        ${rg('Size', 'fs', 8, 60, b.fs).replace('data-k', 'data-b')}${rg('Corners', 'r', 0, 60, b.r).replace('data-k', 'data-b')}${rg('Opacity', 'o', 0.1, 1, b.o, 0.05).replace('data-k', 'data-b')}
-        <div class="srow"><button data-op="front">Bring forward</button><button data-op="back">Send back</button><button data-op="dup">Duplicate</button><button class="bad" data-op="del">Delete</button></div>`; return;
-    }
-    const r = rules[sel.q] || {}, cs = selEl ? selEl.ownerDocument.defaultView.getComputedStyle(selEl) : null, leaf = selEl && !selEl.children.length;
-    s.innerHTML = `<div class="mute" style="word-break:break-all;margin-bottom:4px">${esc(sel.q)}</div>${leaf ? `<div class="sf"><span>Text</span><input type="text" value="${esc(r.text !== undefined ? r.text : selEl.textContent.trim())}" data-r="text"></div>` : ''}
-      <div class="sf"><span>Text colour</span><input type="color" value="${r.color || (cs ? hex(cs.color) : '#ffffff')}" data-r="color"></div><div class="sf"><span>Background</span><input type="color" value="${r.bg || (cs ? hex(cs.backgroundColor) : '#000000')}" data-r="bg"></div>
-      ${rg('Size', 'size', 8, 80, r.size || (cs ? parseInt(cs.fontSize, 10) : 16)).replace('data-k', 'data-r')}${rg('Corners', 'radius', 0, 60, r.radius !== undefined ? r.radius : (cs ? parseInt(cs.borderRadius, 10) || 0 : 0)).replace('data-k', 'data-r')}
-      <div class="srow"><label><input type="checkbox" data-c="bold" ${r.bold ? 'checked' : ''}> Bold</label><label><input type="checkbox" data-c="hide" ${r.hide ? 'checked' : ''}> Hide</label><button data-op="reset">Remove my edits</button></div>`;
   }
   function wire() {
     const d = doc(); if (!d || !d.body) return;
-    const s = d.createElement('style'); s.textContent = 'html{scroll-behavior:auto!important}'; d.head.appendChild(s);
     d.addEventListener('click', (e) => {
       e.preventDefault(); e.stopPropagation();
       const t = e.target, b = t.closest && t.closest('[data-blk]');
-      if (b) sel = { k: 'blk', id: +b.dataset.blk };
-      else if (t === d.documentElement || t === d.body || (t.id === '__blocks')) sel = null;
-      else sel = { k: 'css', q: selOf(t, d) };
-      panel = 'item'; place(); sheet();
+      if (b) sel = { k: 'blk', id: +b.dataset.blk }; else if (t === d.documentElement || t === d.body || t.id === '__blocks') sel = null; else sel = { k: 'css', q: selOf(t, d) };
+      tab = sel ? 'style' : tab; place(); panel();
     }, true);
     d.defaultView.addEventListener('scroll', place); paint(); place();
   }
   fr.onload = wire;
-  /* move / resize with the selection box */
   let drag = null;
   box.addEventListener('pointerdown', (e) => {
     if (!sel || !selEl) return; e.preventDefault(); push();
-    const r = selEl.getBoundingClientRect(), o = sel.k === 'blk' ? { ...blk() } : { ...(rules[sel.q] || {}) };
-    drag = { rs: e.target.id === 'sh', sx: e.clientX, sy: e.clientY, o, w: r.width, h: r.height }; box.setPointerCapture(e.pointerId);
+    const r = selEl.getBoundingClientRect();
+    drag = { rs: e.target.id === 'sh', sx: e.clientX, sy: e.clientY, o: sel.k === 'blk' ? { ...blk() } : { ...(rules[sel.q] || {}) }, w: r.width, h: r.height }; box.setPointerCapture(e.pointerId);
   });
   box.addEventListener('pointermove', (e) => {
     if (!drag) return; const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy, k = 360 / (fr.clientWidth || 360);
-    if (sel.k === 'blk') { const b = blk(); if (drag.rs) { b.w = Math.max(16, Math.round(drag.o.w + dx * k)); b.h = Math.max(16, Math.round(drag.o.h + dy * k)); } else { b.x = Math.round(drag.o.x + dx * k); b.y = Math.max(0, Math.round(drag.o.y + dy * k)); } paint(); }
-    else { const r = rules[sel.q] = rules[sel.q] || {}; if (drag.rs) { r.w = Math.max(16, Math.round(drag.w + dx)); r.h = Math.max(12, Math.round(drag.h + dy)); } else { r.dx = Math.round((drag.o.dx || 0) + dx); r.dy = Math.round((drag.o.dy || 0) + dy); } paint(); }
-    place();
+    if (sel.k === 'blk') { const b = blk(); if (drag.rs) { b.w = Math.max(16, Math.round(drag.o.w + dx * k)); b.h = Math.max(8, Math.round(drag.o.h + dy * k)); } else { b.x = Math.round(drag.o.x + dx * k); b.y = Math.max(0, Math.round(drag.o.y + dy * k)); } }
+    else { const r = rules[sel.q] = rules[sel.q] || {}; if (drag.rs) { r.w = Math.max(16, Math.round(drag.w + dx)); r.h = Math.max(12, Math.round(drag.h + dy)); } else { r.dx = Math.round((drag.o.dx || 0) + dx); r.dy = Math.round((drag.o.dy || 0) + dy); } }
+    paint(); place();
   });
-  box.addEventListener('pointerup', () => { drag = null; sheet(); });
-  $s('#ssheet').addEventListener('pointerdown', push, true); $s('#ssheet').addEventListener('focusin', push);
-  $s('#ssheet').addEventListener('input', (e) => {
+  box.addEventListener('pointerup', () => { drag = null; panel(); });
+  pn.addEventListener('pointerdown', push, true);
+  pn.addEventListener('input', (e) => {
     const t = e.target, D = t.dataset, val = t.type === 'range' ? +t.value : t.value;
-    if (D.r) setR(D.r, D.r === 'size' || D.r === 'radius' ? +val : val); else if (D.b) setB(D.b, ['fs', 'r', 'o'].includes(D.b) ? +val : val); else if (D.v) { vars[D.v] = val; paint(); }
-    else if (D.f === 'font') { font = val; paint(); } else if (D.f === 'lay') { lay = +val; fr.src = '/?edit=1&layout=' + lay; } else if (D.c) setR(D.c, t.checked);
+    if (D.r) setR(D.r, ['size', 'radius'].includes(D.r) ? +val : val);
+    else if (D.b === 'tr') setB('fill', t.checked ? 'transparent' : '#2b6aee');
+    else if (D.b) setB(D.b, ['fs', 'r', 'o', 'x', 'y', 'w', 'h'].includes(D.b) ? +val : val);
+    else if (D.v) { vars[D.v] = val; paint(); } else if (D.f === 'font') { font = val; paint(); } else if (D.f === 'lay') { lay = +val; fr.src = '/?edit=1&layout=' + lay; } else if (D.c) setR(D.c, t.checked);
   });
-  $s('#ssheet').addEventListener('change', (e) => { if (e.target.dataset.c) { setR(e.target.dataset.c, e.target.checked); } });
-  $s('#ssheet').addEventListener('click', (e) => {
-    const op = e.target.dataset.op; if (!op) return; push();
-    if (op === 'reset') { delete rules[sel.q]; paint(); place(); sheet(); return; }
-    const b = blk(), i = blocks.indexOf(b);
-    if (op === 'del') { blocks.splice(i, 1); sel = null; } else if (op === 'dup') { const n = { ...b, id: nid++, x: b.x + 14, y: b.y + 14 }; blocks.push(n); sel = { k: 'blk', id: n.id }; }
-    else if (op === 'front' && i < blocks.length - 1) { [blocks[i], blocks[i + 1]] = [blocks[i + 1], blocks[i]]; } else if (op === 'back' && i > 0) { [blocks[i], blocks[i - 1]] = [blocks[i - 1], blocks[i]]; }
-    paint(); place(); sheet();
+  pn.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return; const D = b.dataset;
+    if (D.pre) { const [g, i] = D.pre.split(':'); push(); const made = PRESETS[g][+i][1](); blocks.push(...made); sel = { k: 'blk', id: made[0].id }; tab = 'style'; paint(); setTimeout(() => { place(); panel(); const f = doc(); if (f) f.defaultView.scrollTo(0, 0); }, 40); return; }
+    if (D.ls) { sel = { k: 'blk', id: +D.ls }; place(); panel(); return; }
+    if (D.lq) { sel = { k: 'css', q: D.lq }; place(); panel(); return; }
+    if (D.lr) { push(); delete rules[D.lr]; if (sel && sel.q === D.lr) sel = null; paint(); place(); panel(); return; }
+    if (D.ld) { push(); blocks = blocks.filter((x) => x.id !== +D.ld); if (sel && sel.id === +D.ld) sel = null; paint(); place(); panel(); return; }
+    if (D.lz) { const [id, dd] = D.lz.split(':'), i = blocks.findIndex((x) => x.id === +id), j = i + +dd; if (j < 0 || j >= blocks.length) return; push(); [blocks[i], blocks[j]] = [blocks[j], blocks[i]]; paint(); panel(); return; }
+    if (D.op) {
+      push(); if (D.op === 'reset') { delete rules[sel.q]; paint(); place(); panel(); return; }
+      const bb = blk(), i = blocks.indexOf(bb);
+      if (D.op === 'del') { blocks.splice(i, 1); sel = null; } else if (D.op === 'dup') { const n = { ...bb, id: nid++, x: bb.x + 14, y: bb.y + 14 }; blocks.push(n); sel = { k: 'blk', id: n.id }; }
+      else if (D.op === 'front' && i < blocks.length - 1) { [blocks[i], blocks[i + 1]] = [blocks[i + 1], blocks[i]]; } else if (D.op === 'back' && i > 0) { [blocks[i], blocks[i - 1]] = [blocks[i - 1], blocks[i]]; }
+      paint(); place(); panel();
+    }
+  });
+  fl.addEventListener('pointerdown', (e) => { e.stopPropagation(); }, true);
+  fl.addEventListener('input', (e) => { const k = e.target.dataset.fl; if (!k) return; if (!fl.dataset.p) { push(); fl.dataset.p = 1; setTimeout(() => delete fl.dataset.p, 600); } if (sel.k === 'blk') setB(k, e.target.value); else setR(k === 'fill' ? 'bg' : 'color', e.target.value); });
+  fl.addEventListener('click', (e) => {
+    const k = e.target.closest('button')?.dataset.fl; if (!k) return; push();
+    if (sel.k === 'blk') { const b = blk(); if (k === 'bigger') b.fs = Math.min(80, b.fs + 2); if (k === 'smaller') b.fs = Math.max(8, b.fs - 2); if (k === 'del') { blocks = blocks.filter((x) => x !== b); sel = null; } if (k === 'dup') { const n = { ...b, id: nid++, x: b.x + 14, y: b.y + 14 }; blocks.push(n); sel = { k: 'blk', id: n.id }; } }
+    else { const cs = selEl.ownerDocument.defaultView.getComputedStyle(selEl), r = css(); const cur = r.size || parseInt(cs.fontSize, 10); if (k === 'bigger') r.size = Math.min(80, cur + 2); if (k === 'smaller') r.size = Math.max(8, cur - 2); if (k === 'hide') { r.hide = true; sel = null; } }
+    paint(); place(); panel();
   });
   st.addEventListener('click', async (e) => {
     const b = e.target.closest('button'); if (!b) return; const D = b.dataset;
-    if (D.add) {
-      push(); const t = D.add, n = { id: nid++, t, x: 60, y: 90, w: t === 'text' ? 200 : t === 'btn' ? 220 : 140, h: t === 'text' ? 36 : t === 'btn' ? 48 : 90, fill: t === 'text' ? 'transparent' : t === 'btn' ? '#12a150' : '#f5b83d', col: t === 'box' ? '#121826' : '#ffffff', fs: 18, r: t === 'text' ? 0 : 12, o: 1, txt: t === 'text' ? 'New text' : t === 'btn' ? 'Button' : '' };
-      blocks.push(n); sel = { k: 'blk', id: n.id }; panel = 'item'; paint(); setTimeout(() => { place(); sheet(); }, 30); return;
-    }
-    if (D.p) { panel = D.p; sheet(); return; }
+    if (D.t) { tab = D.t; panel(); return; }
     if (D.s === 'close') { if (hist.length && !confirm('Close without publishing your changes?')) return; st.remove(); return; }
     if (D.s === 'undo') { if (!hist.length) return toast('Nothing to undo'); redo.push(snap()); restore(hist.pop()); }
     if (D.s === 'redo') { if (!redo.length) return toast('Nothing to redo'); hist.push(snap()); restore(redo.pop()); }
-    if (D.s === 'dev') { wide = !wide; $s('#sfr').style.width = wide ? '560px' : '360px'; b.textContent = wide ? 'Tablet' : 'Phone'; setTimeout(place, 50); }
     if (D.s === 'pub') {
       const edTexts = Object.entries(rules).filter(([, r]) => r.text !== undefined).map(([q, r]) => ({ sel: q, text: r.text }));
       const keep = (c.texts || []).filter((t) => !(t.sel in rules && rules[t.sel].text !== undefined));
       const meta = btoa(unescape(encodeURIComponent(JSON.stringify({ rules, font }))));
-      const css = (baseCss + '\n/*ED-START*/\n' + ruleCss() + '\n/*ED:' + meta + '*/\n/*ED-END*/').trim();
-      if (css.length > 19500) return toast('Too many edits to save. Remove some and try again.');
+      const out = (baseCss + '\n/*ED-START*/\n' + ruleCss() + '\n/*ED:' + meta + '*/\n/*ED-END*/').trim();
+      if (out.length > 19500) return toast('Too many edits to save. Remove some and try again.');
       if (keep.length + edTexts.length > 60) return toast('Too many text edits (max 60).');
       if (blocks.length > 30) return toast('Too many added items (max 30).');
-      try { await api('/admin/site', { method: 'POST', body: JSON.stringify({ layout: lay, title: c.title || '', vars, texts: [...keep, ...edTexts], hideTabs: c.hideTabs || [], css, blocks }) }); hist = []; toast('Published. The public site is updated.'); }
-      catch (er) { toast(er.message === 'Admin only' || /log in/i.test(er.message) ? 'Please log out and log in again, then publish.' : er.message); }
+      try { await api('/admin/site', { method: 'POST', body: JSON.stringify({ layout: lay, title: c.title || '', vars, texts: [...keep, ...edTexts], hideTabs: c.hideTabs || [], css: out, blocks }) }); hist = []; toast('Published. The public site is updated.'); }
+      catch (er) { toast(/admin only|log in/i.test(er.message) ? 'Please log out and log in again, then publish.' : er.message); }
     }
   });
-  sheet();
+  st.addEventListener('change', (e) => { if (e.target.dataset.s === 'dev') { W = +e.target.value; $s('#sfr').style.width = W + 'px'; setTimeout(() => { paint(); place(); }, 80); } if (e.target.dataset.c) setR(e.target.dataset.c, e.target.checked); });
+  panel();
 }
 
 /* ---- Storage: is the data on a permanent disk, how full, backups, restore ---- */
@@ -619,7 +677,6 @@ document.addEventListener('click', async (e) => {
     if (b.id === 'loginBtn') return login();
     if (b.id === 'logout') { try { localStorage.removeItem('adminToken'); sessionStorage.removeItem('adminToken'); } catch (x) {} token = null; return location.reload(); }
     if (b.dataset.act === 'studio') return openStudio();
-    if (b.dataset.g) return show(b.dataset.g);
     if (b.dataset.v) return show(b.dataset.v);
     if (b.dataset.act === 'bknow') { const r = await post('/admin/backup-now', {}); say('Backup saved: ' + r.name, true); return storage(); }
     if (b.dataset.act === 'bkdl') { const r = await fetch('/admin/backups/' + encodeURIComponent(b.dataset.n), { headers: { Authorization: 'Bearer ' + token } }); if (!r.ok) throw new Error('Download failed'); const u = URL.createObjectURL(await r.blob()); const l = document.createElement('a'); l.href = u; l.download = b.dataset.n; l.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); return; }
