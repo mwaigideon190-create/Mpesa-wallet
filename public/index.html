@@ -1469,7 +1469,18 @@ function renderTradeOld(){
   };
   window.ggTimer = setInterval(() => { if ($('trade').classList.contains('on')) load(); }, 3000); load();
 }
-try { applyFeatures(); } catch (e) { console.error(e); } /* builds the bottom menu and Home on first load */
+window.__renderBlocks = function (list) { /* items added in the admin Studio */
+  var h = document.getElementById('homeBody'); if (!h || !h.parentNode) return;
+  var old = document.getElementById('__blocks'); if (old) old.remove(); if (!list || !list.length) return;
+  var H = 0; list.forEach(function (k) { H = Math.max(H, k.y + k.h); });
+  var w = document.createElement('div'); w.id = '__blocks'; w.style.cssText = 'position:relative;width:100%;height:' + H + 'px;margin-bottom:8px';
+  list.forEach(function (k) { var e = document.createElement('div'); e.setAttribute('data-blk', k.id); e.textContent = k.txt || '';
+    e.style.cssText = 'position:absolute;left:' + (k.x / 3.6) + '%;top:' + k.y + 'px;width:' + (k.w / 3.6) + '%;height:' + k.h + 'px;background:' + k.fill + ';color:' + k.col + ';font-size:' + k.fs + 'px;border-radius:' + k.r + 'px;opacity:' + k.o + ';display:flex;align-items:center;justify-content:center;text-align:center;overflow:hidden;' + (k.t === 'btn' ? 'font-weight:700;' : ''); w.appendChild(e); });
+  h.parentNode.insertBefore(w, h);
+};
+if (/[?&]edit=1/.test(location.search)) { var __s = document.createElement('style'); __s.textContent = '#installApp{display:none!important}'; document.head.appendChild(__s); }
+try { applyFeatures(); } catch (e) { console.error(e); }
+fetch('/site/config').then(function (r) { return r.json(); }).then(function (c) { if (c && c.blocks) window.__renderBlocks(c.blocks); }).catch(function () {}); /* builds the bottom menu and Home on first load */
 const start = location.hash.slice(1); /* always open on Home; only a link that names a tab (like #trade) opens another */ if (tabs.some(t => t.dataset.tab === start && !t.hidden)) showTab(start);
 </script>
 <button id="installApp" style="position:fixed;top:8px;right:8px;z-index:9999;padding:8px 14px;border-radius:20px;background:#2563eb;color:#fff;border:0;font-weight:600">⬇ Download the app</button>
