@@ -507,13 +507,17 @@ async function summary() {
   let sys = '';
   try {
     const y = await api('/admin/system'), bad = [];
-    if (!y.persistent) bad.push('Data is on a TEMPORARY disk: accounts will be erased on restart.');
+    const cl = y.remote && y.remote.on;
+    if (!y.persistent && !cl) bad.push('Data is on a TEMPORARY disk and the cloud backup is not set up: accounts will be erased on restart.');
+    if (cl && y.remote.last_err) bad.push('Cloud backup problem: ' + y.remote.last_err);
+    if (cl && !y.remote.last_ok && !y.remote.last_err && y.uptime_h > 0.1) bad.push('Cloud backup has not saved yet. It saves after the first change.');
     if (y.disk && y.disk.free_mb < 100) bad.push('Storage is almost full (' + y.disk.free_mb + ' MB free).');
     if (y.rss_mb > 400) bad.push('Memory is high (' + y.rss_mb + ' MB).');
     if (y.cpu_pct > 80) bad.push('CPU is busy (' + y.cpu_pct + '%).');
     const ok = (v) => v ? '✅' : '⚠️';
     sys = `<div class="card" style="${bad.length ? 'border-color:#ef4444 !important' : ''}"><b>System health ${bad.length ? '⚠️' : '✅'}</b>${bad.map((x) => `<div class="err">${esc(x)}</div>`).join('')}
       <div class="mute" style="margin-top:6px">${ok(y.persistent)} Permanent storage: ${y.persistent ? 'yes' : 'NO'} (${esc(y.db_path)})<br>
+      ${ok(cl && !!y.remote.last_ok)} Cloud backup (free plan): ${cl ? (y.remote.last_ok ? 'saved ' + new Date(y.remote.last_ok).toLocaleString() : 'on, waiting for the first save') : 'not set up'}<br>
       Database ${y.db_mb} MB · ${y.disk ? y.disk.free_mb + ' MB free of ' + y.disk.total_mb + ' MB' : 'disk size unknown'}<br>
       Memory ${y.rss_mb} MB · CPU ${y.cpu_pct}% · running ${y.uptime_h} h · ${y.users} accounts<br>
       Automatic backups: ${y.backups} kept${y.last_backup ? ' (latest ' + esc(y.last_backup.slice(7, 26).replace('T', ' ')) + ')' : ''}</div></div>`;
