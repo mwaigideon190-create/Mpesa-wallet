@@ -416,7 +416,6 @@
   <button type="button" class="linkbtn" id="authClose">Close</button>
 </dialog>
 
-<script>(function(){function show(m){var h=document.getElementById('homeBody');if(h&&!h.children.length){var p=document.createElement('p');p.style.cssText='padding:14px;color:#ff8a85;word-break:break-word';p.textContent='Page error: '+m+' (send a screenshot of this)';h.appendChild(p)}}addEventListener('error',function(e){show(e.message+' line '+e.lineno)});addEventListener('unhandledrejection',function(e){show(String(e.reason&&e.reason.message||e.reason))})})()</script>
 <script src="https://s3.tradingview.com/tv.js" async></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" async></script>
 <script>
@@ -662,15 +661,7 @@ function signOut(){ saveToken(null); setUser(null); }
 function initAuth(){
   sb = { shim:true };
   if (!token) { renderHome(); renderTrade(); return; }
-  const go = (n) => api('/wallet').then(w => {
-    setUser({ email:w.email, id:w.email });
-    api('/auth/refresh', 'POST').then(j => { if (j && j.token) saveToken(j.token); }).catch(() => {}); // fresh 30 days on every open
-  }).catch(() => {
-    if (!token) { renderHome(); renderTrade(); return; } // 401: the session really ended
-    if (n < 4) return setTimeout(() => go(n + 1), 2500 * (n + 1)); // server waking up or offline: keep the login and retry
-    renderHome(); renderTrade();
-  });
-  go(0);
+  api('/wallet').then(w => setUser({ email:w.email, id:w.email })).catch(() => { saveToken(null); renderHome(); renderTrade(); });
 }
 addEventListener('load', initAuth);
 $('authBtn').addEventListener('click', () => { if (user) signOut(); else openAuth(); });
@@ -792,7 +783,7 @@ async function loadWallet(){
   if (!user) return;
   try {
     const [w, t] = await Promise.all([api('/wallet'), api('/wallet/transactions')]);
-    const KIND = { topup:'deposit', agent_in:'deposit', withdraw:'withdrawal', agent_out:'withdrawal', transfer_in:'transfer received', transfer_out:'transfer sent', dev_seed:'test credit', game_stake:'Tradecoin bet', chart_open:'Chart trade opened', chart_close:'Chart trade closed', game_win:'Tradecoin win', game_refund:'Tradecoin refund' }, STX = { success:'completed', awaiting:'awaiting approval', rejected:'returned' };
+    const KIND = { topup:'deposit', agent_in:'deposit', withdraw:'withdrawal', agent_out:'withdrawal', transfer_in:'transfer received', transfer_out:'transfer sent', dev_seed:'test credit', game_stake:'Tradecoin bet', chart_open:'Chart trade opened', chart_close:'Chart trade closed', game_win:'Tradecoin win', game_refund:'Tradecoin refund' }, STX = { success:'completed' };
     W = { balance:w.balance_usd, payout_phone:w.phone_masked, limits:{ minAmount:w.min_usd }, rate:w,
       tx:t.map(x => ({ kind:KIND[x.kind] || x.kind, amount:x.amount, kes:x.kes, receipt:(x.kind === 'withdraw' || x.kind === 'topup') ? x.receipt : null, status:(x.kind === 'withdraw' && x.status === 'failed') ? 'returned' : (STX[x.status] || x.status), created_at:String(x.created_at).replace(' ', 'T') + 'Z' })) };
   } catch (e) {}
@@ -821,11 +812,9 @@ async function pollWithdraw(id, msg){
     const t = await api('/wallet/tx/' + id);
     if (t.status === 'success') { sayTo(msg, 'Confirmed. You have received KES ' + Number(t.kes || 0).toLocaleString() + ' on M-Pesa' + (t.receipt ? ' (Ref ' + t.receipt + ')' : '') + '.', true); loadWallet(); return 'done'; }
     if (t.status === 'failed') { sayTo(msg, 'The withdrawal could not be sent' + (t.reason ? ' (' + t.reason + ')' : '') + '. Nothing was paid out and your money is back in your wallet.'); loadWallet(); return 'done'; }
-    if (t.status === 'rejected') { sayTo(msg, 'Your withdrawal was declined. The money is back in your wallet.'); loadWallet(); return 'done'; }
     if (t.status === 'review') { sayTo(msg, 'We are confirming this withdrawal with M-Pesa. Do not retry. Support will confirm it shortly.'); return 'done'; }
-    if (t.status === 'awaiting') sayTo(msg, 'Waiting for approval. You can close this: the result will show in Transactions.', true);
   }
-  sayTo(msg, 'Still waiting. Check Transactions in a moment for the result.');
+  sayTo(msg, 'Still waiting for M-Pesa. Check Transactions in a moment.');
 }
 async function pollTx(id, msg){
   for (let n = 0; n < 40; n++) {
@@ -833,6 +822,7 @@ async function pollTx(id, msg){
     const t = await api('/wallet/tx/' + id);
     if (t.status === 'success') { sayTo(msg, 'Deposit received.', true); loadWallet(); return 'done'; }
     if (t.status === 'failed') { sayTo(msg, 'The payment was not completed. You were not charged.'); return 'done'; }
+    if (t.status === 'awaiting_signature') { sayTo(msg, 'Payment received. Waiting for an agent to approve it before it is added to your wallet.', true); loadWallet(); return 'done'; }
   }
   sayTo(msg, 'Still waiting. Check Transactions in a moment.');
 }
@@ -856,7 +846,7 @@ function withdrawFlow(body){
   body.append(mkx('p', 'info', 'Withdrawals are paid only to your registered number ' + (W.payout_phone || '') + '. Available: ' + (W.balance == null ? '—' : kes(W.balance)) + '.'), amt.l, est, pw.l, go, msg);
   go.onclick = async () => {
     go.disabled = true; sayTo(msg, '');
-    try { const r = await api('/wallet/withdraw', 'POST', { usd:Number(amt.i.value), password:pw.i.value }); sayTo(msg, 'Withdrawal request sent. It will be paid once it is approved.', true); go.hidden = true; loadWallet(); await pollWithdraw(r.tx_id, msg); }
+    try { const r = await api('/wallet/withdraw', 'POST', { usd:Number(amt.i.value), password:pw.i.value }); sayTo(msg, 'Withdrawal requested. Waiting for M-Pesa to confirm...', true); go.hidden = true; loadWallet(); await pollWithdraw(r.tx_id, msg); }
     catch (e) { sayTo(msg, e.message); go.disabled = false; }
   };
 }
@@ -868,7 +858,7 @@ function payoutFlow(body){
   go.onclick = async () => { go.disabled = true; try { const r = await api('/api/payout-phone', 'POST', { phone:ph.i.value, otp_id:otp, otp:code.i.value.trim() }); sayTo(msg, 'Saved. Withdrawals open after ' + r.cooldown_hours + ' hours.', true); go.hidden = code.l.hidden = true; loadWallet(); } catch (e) { sayTo(msg, e.message); go.disabled = false; } };
 }
 function historyFlow(body){
-  const ST = { pending:'Pending', review:'In review', approved:'Approved', processing:'Processing', completed:'Completed', failed:'Failed', rejected:'Rejected', returned:'Not sent. Money is back in your wallet' };
+  const ST = { pending:'Pending', review:'In review', approved:'Approved', processing:'Processing', completed:'Completed', failed:'Failed', rejected:'Rejected', returned:'Not sent. Money is back in your wallet', awaiting_signature:'Waiting for agent approval' };
   if (!W.tx.length) return void body.append(mkx('p', 'info', 'No transactions yet.'));
   W.tx.forEach(t => { const r = mkx('div', 'txrow'), l = mkx('div'), rr = mkx('div'); rr.style.textAlign = 'right'; l.append(mkx('span', '', ({ deposit:'Deposit', withdrawal:'Withdrawal' }[t.kind] || String(t.kind).replace(/^./, (c) => c.toUpperCase()))), mkx('small', '', new Date(t.created_at).toLocaleString())); rr.append(mkx('span', '', kes(t.amount)), mkx('small', '', (t.kind === 'withdrawal' && t.status === 'completed') ? ('Received on M-Pesa' + (t.kes ? ' (KES ' + Number(t.kes).toLocaleString() + ')' : '') + (t.receipt ? ' · Ref ' + t.receipt : '')) : (ST[t.status] || t.status))); r.append(l, rr); body.append(r); });
 }
@@ -1469,18 +1459,6 @@ function renderTradeOld(){
   };
   window.ggTimer = setInterval(() => { if ($('trade').classList.contains('on')) load(); }, 3000); load();
 }
-window.__renderBlocks = function (list) { /* items added in the admin Studio */
-  var h = document.getElementById('homeBody'); if (!h || !h.parentNode) return;
-  var old = document.getElementById('__blocks'); if (old) old.remove(); if (!list || !list.length) return;
-  var H = 0; list.forEach(function (k) { H = Math.max(H, k.y + k.h); });
-  var w = document.createElement('div'); w.id = '__blocks'; w.style.cssText = 'position:relative;width:100%;height:' + H + 'px;margin-bottom:8px';
-  list.forEach(function (k) { var e = document.createElement('div'); e.setAttribute('data-blk', k.id); e.textContent = k.txt || '';
-    e.style.cssText = 'position:absolute;left:' + (k.x / 3.6) + '%;top:' + k.y + 'px;width:' + (k.w / 3.6) + '%;height:' + k.h + 'px;background:' + k.fill + ';color:' + k.col + ';font-size:' + k.fs + 'px;border-radius:' + k.r + 'px;opacity:' + k.o + ';display:flex;align-items:center;justify-content:center;text-align:center;overflow:hidden;' + (k.t === 'btn' ? 'font-weight:700;' : ''); w.appendChild(e); });
-  h.parentNode.insertBefore(w, h);
-};
-if (/[?&]edit=1/.test(location.search)) { var __s = document.createElement('style'); __s.textContent = '#installApp{display:none!important}'; document.head.appendChild(__s); }
-try { applyFeatures(); } catch (e) { console.error(e); }
-fetch('/site/config').then(function (r) { return r.json(); }).then(function (c) { if (c && c.blocks) window.__renderBlocks(c.blocks); }).catch(function () {}); /* builds the bottom menu and Home on first load */
 const start = location.hash.slice(1); /* always open on Home; only a link that names a tab (like #trade) opens another */ if (tabs.some(t => t.dataset.tab === start && !t.hidden)) showTab(start);
 </script>
 <button id="installApp" style="position:fixed;top:8px;right:8px;z-index:9999;padding:8px 14px;border-radius:20px;background:#2563eb;color:#fff;border:0;font-weight:600">⬇ Download the app</button>
