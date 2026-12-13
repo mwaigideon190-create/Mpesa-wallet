@@ -261,6 +261,7 @@ app.use(['/admin', '/admin.html'], (req, res, next) => (adminIps.length && !admi
 // Site editor API (Admin > Site). Optional: skipped if site-config.js is missing.
 try { require('./site-config')(app); } catch (e) { console.warn('site-config not loaded:', e.message); }
 
+app.use('/admin/site', express.json({ limit: '200kb' })); // the visual editor saves many shapes at once
 app.use(express.json({ limit: '20kb' }));
 // Static files. Works with a public/ folder OR with the files flat in the repo root (as in the GitHub upload).
 // In flat mode only the page files below are served, never server.js, .env or the database.
@@ -714,7 +715,7 @@ app.post('/game/bet', auth, wrap(async (req, res) => {
 
 // ---- Tradecoin practice market (fake money). One shared market runs here; the admin steers it and every client follows it. ----
 // Trades here are practice only and never move wallets or the Treasury.
-const SEQ = [1.2, 1.27, 1.33, 1.4, 1.47, 1.53, 1.6, 1.57, 1.53, 1.5, 1.63, 1.77, 1.9, 2.03, 2.17, 2.3, 2.2, 2.1, 2.0, 2.33, 2.67, 3.0, 2.83, 2.67, 2.5, 2.53, 2.57, 2.6, 2.47, 2.33, 2.2, 2.4, 2.6, 2.8, 2.67, 2.53, 2.4, 2.67, 2.93, 3.2, 3.1, 3.0, 2.9, 3.13, 3.37, 3.6, 3.5, 3.4, 3.3, 3.53, 3.77, 4.0, 3.9, 3.8, 3.7, 3.93, 4.17, 4.4, 4.3, 4.2, 4.1, 4.3, 4.5, 4.7, 4.8, 4.9, 5.0], SN = SEQ.length, SBASE = 45, SBAND = 1, TSC = .5, XN = 19;
+let SEQ = [1.2, 1.27, 1.33, 1.4, 1.47, 1.53, 1.6, 1.57, 1.53, 1.5, 1.63, 1.77, 1.9, 2.03, 2.17, 2.3, 2.2, 2.1, 2.0, 2.33, 2.67, 3.0, 2.83, 2.67, 2.5, 2.53, 2.57, 2.6, 2.47, 2.33, 2.2, 2.4, 2.6, 2.8, 2.67, 2.53, 2.4, 2.67, 2.93, 3.2, 3.1, 3.0, 2.9, 3.13, 3.37, 3.6, 3.5, 3.4, 3.3, 3.53, 3.77, 4.0, 3.9, 3.8, 3.7, 3.93, 4.17, 4.4, 4.3, 4.2, 4.1, 4.3, 4.5, 4.7, 4.8, 4.9, 5.0], SN = SEQ.length, TLEN = 67, SBASE = 45, SBAND = 1, TSC = .5, XN = 19;
 // One market per account type: Demo and Live each have their own chart. The chart price is built on the Tradecoin value ACCOUNT of that
 // market (base = account balance in dollars), plus short-lived movement: idle wobble, trends, the transfer animation. So chart and account agree.
 const newSim = (mode) => ({ mode, IDL: 0, TREND: 0, RET: 0, TON: false, TD: 1, TK: 0, DIR: 0, PK: null, AI: true, FROZEN: false, OPEN: true, XS: 'idle', XR: null, XOFF: 0, XA: 0, XP: 0, XSRC: 'transfer', RS: 0, RN: 0, WH: 0, WL: 0, V: 0, ADM: 0,
@@ -742,7 +743,7 @@ function simEndTrend() { SIM.RET += SIM.TREND; SIM.TREND = 0; SIM.TON = false; S
 // to the start, 3) fall by up to $5 (if Tradecoin value is under $5: half of it), 4) rise back to the start. A trend starts at the current price: no value is added at its start.
 // ONE-WAY TREND: an uptrend only goes up and a downtrend only goes down. After a trend ends the price HOLDS its level (it no longer eases back
 // to where it started). The only give-back allowed is RETRACE = 0.9 squared percent = 0.81% of the best price reached (enforced in simSync).
-const DOWN_MAX = 5, WAVE_STEPS = 4, RETRACE = 0.0081, shapeAt = (i) => { const t = Math.min(1, i / (SN - 1)); return t * t * (3 - 2 * t); };
+const DOWN_MAX = 5, WAVE_STEPS = 4, RETRACE = 0.0081, shapeAt = (i) => { const t = Math.min(1, i / (TLEN - 1)); return t * t * (3 - 2 * t); };
 const simAmp = (S, d) => { const dev = S.IDL + S.RET, cur = simBase(S) + dev;
   if (d > 0) return Math.max(0, simAcct(S.mode, 'surplus') / 100 - dev); // rise by whatever room the Surplus still gives
   return cur >= DOWN_MAX ? DOWN_MAX : Math.max(0, cur / 2); }; // fall by up to $5 (half of the price if it is under $5)
@@ -753,7 +754,7 @@ function simStartTrend(d, iw) { if (SIM.TON) SIM.RET += SIM.TREND; SIM.TREND = 0
 function simWaveStep(S) { // advances 4 values; returns the offsets passed through this second
   const out = []; for (let k = 0; k < WAVE_STEPS && S.TON; k++) { S.TI++;
     const p = S.PH[0], sh = shapeAt(S.TI); out.push(p.s * p.a * (p.back ? 1 - sh : sh)); S.TREND = out[out.length - 1];
-    if (S.TI >= SN - 1) { S.RET += p.s * p.a; S.TREND = 0; S.PH.shift(); S.TI = 0; if (!S.PH.length) S.TON = false; } }
+    if (S.TI >= TLEN - 1) { S.RET += p.s * p.a; S.TREND = 0; S.PH.shift(); S.TI = 0; if (!S.PH.length) S.TON = false; } }
   return out; }
 // AI: more Sells than Buys -> uptrend, more Buys than Sells -> downtrend, equal -> surplus on. Clients are told when the AI is on.
 function simAi() { const { b, s } = simCounts(), want = s > b ? 1 : b > s ? -1 : 0;
@@ -761,7 +762,7 @@ function simAi() { const { b, s } = simCounts(), want = s > b ? 1 : b > s ? -1 :
   else if (!SIM.TON || SIM.TD !== want || SIM.IW) simStartTrend(want); }
 const simBase = (S) => Math.max(0, simAcct(S.mode, 'coinvalue') - (S.XS !== 'idle' ? Math.round(S.XP * 100) : 0)) / 100;
 const simSync = () => { const base = simBase(SIM), dev = SIM.IDL + SIM.TREND + SIM.RET, room = simAcct(SIM.mode, 'surplus') / 100;
-  let v = Math.max(.01, base + Math.max(-base, Math.min(room, dev)) + SIM.XOFF);
+  let v = Math.max(0, base + Math.max(-base, Math.min(room, dev)) + SIM.XOFF);
   if (SIM.FROZEN || !SIM.DIR) SIM.PK = null; // closed for a transfer, or no trend set: no pullback rule
   else if (SIM.DIR > 0) { if (SIM.PK == null || v > SIM.PK) SIM.PK = v; else v = Math.max(v, SIM.PK * (1 - RETRACE)); }
   else { if (SIM.PK == null || v < SIM.PK) SIM.PK = v; else v = Math.min(v, SIM.PK * (1 + RETRACE)); }
@@ -837,7 +838,11 @@ app.post('/admin/sim', auth, adminOnly, wrap(async (req, res) => {
 //     value UP: Money transfer -dV -> Tradecoin value +dV    value DOWN: Tradecoin value -dV -> Money transfer +dV
 //  So client + Tradecoin value + Money transfer always add up to zero. Only the admin adds money to Tradecoin value by hand (Transfer tab).
 const MK = { min: 50, max: 6000, fee: 0.5, start: 10000, maxOpen: 20 }; // cents: stake $0.50 to $60, 50% commission (goes to the Surplus account), demo wallet $100
-const SEQMAX = Math.max(...SEQ);
+let SEQMAX = Math.max(...SEQ);
+// ---- editable multiplier sequence (3 values per second while a trade is open). Saved on the disk beside the database so it survives restarts. ----
+const SEQ_FILE = path.join(path.dirname(DB_FILE), 'multiplier.json'), MULT_MAX = Number(E.MULT_MAX || 10);
+const setSeq = (a) => { SEQ = a; SN = a.length; SEQMAX = Math.max(...a); };
+try { const j = JSON.parse(fs.readFileSync(SEQ_FILE, 'utf8')); if (Array.isArray(j.seq) && j.seq.length >= 9 && j.seq.every((x) => x >= 0.1 && x <= MULT_MAX)) setSeq(j.seq); } catch (e) { /* no saved sequence: keep the built-in one */ }
 db.exec(`CREATE TABLE IF NOT EXISTS mk_demo(user_id INTEGER PRIMARY KEY, bal INTEGER NOT NULL DEFAULT 10000);
 CREATE TABLE IF NOT EXISTS mk_demo_acct(k TEXT PRIMARY KEY, bal INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS mk_trades(id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, dir INTEGER NOT NULL, stake INTEGER NOT NULL, dur INTEGER NOT NULL,
@@ -975,6 +980,43 @@ app.post('/mk/test', auth, mkLimit, wrap(async (req, res) => {
     mkBal(req.uid); db.prepare('UPDATE mk_demo SET bal=? WHERE user_id=?').run(MK.start, req.uid);
   })();
   res.json(mkMe(req.uid));
+}));
+
+// ---- multiplier sequence: players see the same list (it is public), only the admin changes it, and only when no trade is open ----
+app.get('/game/sequence', (req, res) => res.json({ seq: SEQ }));
+app.get('/admin/sequence', auth, adminOnly, wrap(async (req, res) => res.json({ seq: SEQ, max: MULT_MAX, open: db.prepare("SELECT COUNT(*) c FROM mk_trades WHERE status='open'").get().c })));
+app.post('/admin/sequence', auth, adminOnly, strict, wrap(async (req, res) => {
+  const a = req.body && req.body.seq;
+  if (!Array.isArray(a) || a.length < 9 || a.length > 1200) throw new Error('Give between 9 and 1200 values (3 per second).');
+  const seq = a.map((x) => Math.round(Number(x) * 100) / 100);
+  if (seq.some((x) => !(x >= 0.1 && x <= MULT_MAX))) throw new Error('Every multiplier must be between 0.1 and ' + MULT_MAX + '.');
+  if (db.prepare("SELECT COUNT(*) c FROM mk_trades WHERE status='open'").get().c) throw new Error('Trades are open. Wait until they close, then save the new sequence.');
+  fs.writeFileSync(SEQ_FILE, JSON.stringify({ seq, at: Date.now() })); setSeq(seq);
+  audit(req.uid, 'sequence', null, seq.length + ' values, max ' + SEQMAX);
+  res.json({ ok: true, seq, max: SEQMAX });
+}));
+
+// ---- system health: is the data on a permanent disk, and are CPU, memory and storage fine? ----
+const BK_DIR = path.join(path.dirname(DB_FILE), 'backups');
+async function autoBackup() {
+  try {
+    fs.mkdirSync(BK_DIR, { recursive: true });
+    await db.backup(path.join(BK_DIR, 'wallet-' + new Date().toISOString().replace(/[:.]/g, '-') + '.db'));
+    const all = fs.readdirSync(BK_DIR).filter((f) => f.endsWith('.db')).sort();
+    all.slice(0, Math.max(0, all.length - 8)).forEach((f) => fs.unlink(path.join(BK_DIR, f), () => {}));
+    db.pragma('wal_checkpoint(PASSIVE)');
+  } catch (e) { console.error('auto backup', e.message); }
+}
+setTimeout(autoBackup, 60000); setInterval(autoBackup, 6 * 3600 * 1000);
+let cpuPrev = process.cpuUsage(), cpuT = Date.now(), cpuPct = 0;
+setInterval(() => { const u = process.cpuUsage(cpuPrev), now = Date.now(); cpuPct = Math.min(100, Math.round((u.user + u.system) / 1000 / Math.max(1, now - cpuT) * 100)); cpuPrev = process.cpuUsage(); cpuT = now; }, 5000);
+app.get('/admin/system', auth, adminOnly, wrap(async (req, res) => {
+  let disk = null; try { const st = fs.statfsSync(path.dirname(DB_FILE)); disk = { free_mb: Math.round(st.bavail * st.bsize / 1048576), total_mb: Math.round(st.blocks * st.bsize / 1048576) }; } catch (e) {}
+  let backups = []; try { backups = fs.readdirSync(BK_DIR).filter((f) => f.endsWith('.db')).sort().reverse(); } catch (e) {}
+  const mem = process.memoryUsage(), size = (() => { try { return fs.statSync(DB_FILE).size; } catch (e) { return 0; } })();
+  res.json({ db_path: DB_FILE, persistent: DB_FILE.startsWith('/var/data') || E.DB_PERSISTENT === '1', on_render: !!E.RENDER, db_mb: +(size / 1048576).toFixed(2), disk,
+    users: db.prepare('SELECT COUNT(*) c FROM users').get().c, uptime_h: +(process.uptime() / 3600).toFixed(1), rss_mb: Math.round(mem.rss / 1048576), heap_mb: Math.round(mem.heapUsed / 1048576),
+    cpu_pct: cpuPct, backups: backups.length, last_backup: backups[0] || null, node: process.version });
 }));
 
 // Treasury (admin): shows the house account and lets the admin move money to clients.
