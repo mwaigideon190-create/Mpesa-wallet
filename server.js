@@ -15,13 +15,8 @@ E.PASSKEY = E.PASSKEY || E.MPESA_PASSKEY;
 E.SHORTCODE = E.SHORTCODE || E.MPESA_SHORTCODE;
 
 // Works out of the box: missing secrets are generated (set them in Render > Environment for stable logins).
-if (!E.JWT_SECRET) { // keep one secret in a file beside the database so logins survive restarts
-  try {
-    const sf = require('path').join(require('path').dirname(E.DB_PATH || (require('fs').existsSync('/var/data') ? '/var/data/wallet.db' : 'wallet.db')), 'jwt.secret');
-    if (require('fs').existsSync(sf)) E.JWT_SECRET = require('fs').readFileSync(sf, 'utf8').trim();
-    if (!E.JWT_SECRET || E.JWT_SECRET.length < 32) { E.JWT_SECRET = crypto.randomBytes(32).toString('hex'); require('fs').writeFileSync(sf, E.JWT_SECRET, { mode: 0o600 }); }
-  } catch (e) { E.JWT_SECRET = crypto.randomBytes(32).toString('hex'); console.warn('JWT_SECRET not set and could not be saved: logins reset on restart.'); }
-}
+if (!E.JWT_SECRET && E.MPESA_ENV === 'production') { console.error('JWT_SECRET is required in production'); process.exit(1); }
+if (!E.JWT_SECRET) { E.JWT_SECRET = crypto.randomBytes(32).toString('hex'); console.warn('JWT_SECRET not set: using a temporary one, logins reset on restart.'); }
 if (!E.CALLBACK_SECRET && E.MPESA_ENV === 'production') { console.error('CALLBACK_SECRET is required in production'); process.exit(1); }
 if (!E.CALLBACK_SECRET) { E.CALLBACK_SECRET = crypto.randomBytes(16).toString('hex'); console.warn('CALLBACK_SECRET not set: using a temporary one.'); }
 const BUNI = !!E.MPESA_TOKEN_URL; // KCB Buni mode is on when MPESA_TOKEN_URL is set
@@ -35,16 +30,6 @@ const fs = require('fs');
 const path = require('path');
 const DB_FILE = E.DB_PATH || (fs.existsSync('/var/data') ? '/var/data/wallet.db' : 'wallet.db');
 if (E.RENDER && !DB_FILE.startsWith('/var/data')) console.warn('WARNING: database is not on a persistent disk. All data is lost on restart or deploy.');
-// Staged restore: /admin/restore writes <db>.incoming and restarts; here it replaces the live database before it is opened.
-try {
-  const inc = DB_FILE + '.incoming';
-  if (fs.existsSync(inc)) {
-    if (fs.existsSync(DB_FILE)) fs.copyFileSync(DB_FILE, DB_FILE + '.before-restore');
-    for (const x of ['-wal', '-shm']) { try { fs.unlinkSync(DB_FILE + x); } catch (e) {} }
-    fs.renameSync(inc, DB_FILE);
-    console.warn('Database restored from an uploaded backup.');
-  }
-} catch (e) { console.error('Restore failed:', e.message); }
 const db = new Database(DB_FILE);
 db.pragma('journal_mode = WAL');
 db.pragma('synchronous = NORMAL');
@@ -69,10 +54,6 @@ if (!userCols.includes('role')) db.exec("ALTER TABLE users ADD COLUMN role TEXT 
 if (!userCols.includes('status')) db.exec("ALTER TABLE users ADD COLUMN status TEXT NOT NULL DEFAULT 'active'");
 const txCols = db.prepare('PRAGMA table_info(txs)').all().map(c => c.name);
 if (!txCols.includes('kes')) db.exec('ALTER TABLE txs ADD COLUMN kes INTEGER');
-// Withdrawal approval: agent PIN + failed-signature counter (3 = locked until an admin unlocks), and a small settings table.
-if (!userCols.includes('agent_pin_hash')) db.exec('ALTER TABLE users ADD COLUMN agent_pin_hash TEXT');
-if (!userCols.includes('sig_fails')) db.exec('ALTER TABLE users ADD COLUMN sig_fails INTEGER NOT NULL DEFAULT 0');
-db.exec('CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT NOT NULL)');
 // Version 1: balances and amounts are USD cents (earlier versions stored KES). Converted once.
 if (db.pragma('user_version', { simple: true }) < 1) {
   const r0 = Number(E.USD_KES_RATE || 129);
@@ -88,6 +69,11 @@ CREATE INDEX IF NOT EXISTS idx_ledger_user ON ledger(user_id, id DESC);`);
 db.exec(`CREATE TABLE IF NOT EXISTS admin_log(
   id INTEGER PRIMARY KEY, admin_id INTEGER NOT NULL, action TEXT NOT NULL, target_id INTEGER, detail TEXT,
   created_at TEXT DEFAULT CURRENT_TIMESTAMP);`);
+// Deposit approval signature: a sequence of taps on a 20x20 (400-box) grid, set by the admin. An agent must re-enter
+// the same sequence, in order, before a deposit is credited to the client's wallet.
+db.exec(`CREATE TABLE IF NOT EXISTS admin_signature(id INTEGER PRIMARY KEY CHECK (id=1), pattern TEXT NOT NULL, updated_at TEXT DEFAULT CURRENT_TIMESTAMP);`);
+const getSignature = () => { const r = db.prepare('SELECT pattern FROM admin_signature WHERE id=1').get(); return r ? JSON.parse(r.pattern) : null; };
+const setSignature = (pattern) => db.prepare('INSERT INTO admin_signature(id,pattern,updated_at) VALUES(1,?,CURRENT_TIMESTAMP) ON CONFLICT(id) DO UPDATE SET pattern=excluded.pattern, updated_at=CURRENT_TIMESTAMP').run(JSON.stringify(pattern));
 
 // ---- helpers ----
 function normPhone(p) {
@@ -99,8 +85,7 @@ function normPhone(p) {
 // Wallet balances are USD cents. M-Pesa moves KES, converted at USD_KES_RATE with a spread (FX_SPREAD_PCT) either way.
 const RATE = () => Number(E.USD_KES_RATE || 129), SPREAD = () => Number(E.FX_SPREAD_PCT || 1.5) / 100;
 const MIN_USD = Number(E.MIN_USD || 2), MAX_USD = Number(E.MAX_USD || 1000);
-const minUsd = () => { const r = db.prepare("SELECT v FROM kv WHERE k='min_usd'").get(); const n = r ? Number(r.v) : NaN; return Number.isFinite(n) && n >= 0.01 ? n : MIN_USD; };
-const cents = (v, lo = minUsd(), hi = MAX_USD) => { const n = Number(v); if (!Number.isFinite(n) || n < lo || n > hi) throw new Error(`Amount must be between $${lo} and $${hi}`); return Math.round(n * 100); };
+const cents = (v, lo = MIN_USD, hi = MAX_USD) => { const n = Number(v); if (!Number.isFinite(n) || n < lo || n > hi) throw new Error(`Amount must be between $${lo} and $${hi}`); return Math.round(n * 100); };
 const kesIn = (c) => Math.ceil(c / 100 * RATE() * (1 + SPREAD()));   // KES the customer pays for c cents
 const kesOut = (c) => Math.floor(c / 100 * RATE() * (1 - SPREAD())); // KES the customer receives for c cents
 
@@ -264,19 +249,19 @@ app.use((req, res, next) => {
   next();
 });
 app.use((req, res, next) => {
-  res.set({ 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'SAMEORIGIN', 'Referrer-Policy': 'no-referrer',
+  res.set({ 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer',
     'Strict-Transport-Security': 'max-age=15552000; includeSubDomains',
-    'Content-Security-Policy': "frame-ancestors 'self'; base-uri 'self'; object-src 'none'",
+    'Content-Security-Policy': "frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
     'Permissions-Policy': 'camera=(), microphone=(), geolocation=()' });
   next();
 });
-app.use(['/auth', '/wallet', '/admin', '/agent'], (req, res, next) => { res.set('Cache-Control', 'no-store'); next(); }); // never cache money or login responses
+app.use(['/auth', '/wallet', '/admin'], (req, res, next) => { res.set('Cache-Control', 'no-store'); next(); }); // never cache money or login responses
 const adminIps = (E.ADMIN_IPS || '').split(',').map(x => x.trim()).filter(Boolean); // optional allowlist
 app.use(['/admin', '/admin.html'], (req, res, next) => (adminIps.length && !adminIps.includes(req.ip)) ? res.sendStatus(404) : next());
 // Site editor API (Admin > Site). Optional: skipped if site-config.js is missing.
 try { require('./site-config')(app); } catch (e) { console.warn('site-config not loaded:', e.message); }
 
-app.use((req, res, next) => (req.path === '/admin/site' ? next() : express.json({ limit: '20kb' })(req, res, next)));
+app.use(express.json({ limit: '20kb' }));
 // Static files. Works with a public/ folder OR with the files flat in the repo root (as in the GitHub upload).
 // In flat mode only the page files below are served, never server.js, .env or the database.
 const PUBLIC_DIR = ['public', 'Public'].map(d => path.join(__dirname, d)).find(d => fs.existsSync(d)) || null; // Linux is case-sensitive: accept both
@@ -344,9 +329,6 @@ app.post('/auth/register', strict, wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 
-app.post('/auth/refresh', auth, wrap(async (req, res) => {
-  res.json({ token: jwt.sign({ uid: req.uid, role: req.role }, E.JWT_SECRET, { expiresIn: E.TOKEN_DAYS ? E.TOKEN_DAYS + 'd' : '30d' }) });
-}));
 app.post('/auth/login', strict, wrap(async (req, res) => {
   const email = String(req.body.email || '').trim().toLowerCase(), key = 'login:' + email;
   lockCheck(key);
@@ -355,12 +337,12 @@ app.post('/auth/login', strict, wrap(async (req, res) => {
   if (!u || !ok) { lockFail(key); console.warn('SECURITY: failed login', email, req.ip); throw new Error('Wrong email or password'); }
   lockClear(key);
   if (u.status !== 'active') throw new Error('Account suspended. Contact support.');
-  res.json({ token: jwt.sign({ uid: u.id, role: u.role }, E.JWT_SECRET, { expiresIn: E.TOKEN_DAYS ? E.TOKEN_DAYS + 'd' : '30d' }), role: u.role });
+  res.json({ token: jwt.sign({ uid: u.id }, E.JWT_SECRET, { expiresIn: '1h' }), role: u.role });
 }));
 
 app.get('/wallet', auth, wrap(async (req, res) => {
   const u = db.prepare('SELECT email, phone, balance FROM users WHERE id=?').get(req.uid);
-  res.json({ email: u.email, phone_masked: mask(u.phone), balance_usd: u.balance / 100, rate_kes_per_usd: RATE(), buy_kes: RATE() * (1 + SPREAD()), sell_kes: RATE() * (1 - SPREAD()), min_usd: minUsd(), max_usd: MAX_USD });
+  res.json({ email: u.email, phone_masked: mask(u.phone), balance_usd: u.balance / 100, rate_kes_per_usd: RATE(), buy_kes: RATE() * (1 + SPREAD()), sell_kes: RATE() * (1 - SPREAD()), min_usd: MIN_USD, max_usd: MAX_USD });
 }));
 
 app.get('/wallet/transactions', auth, wrap(async (req, res) => {
@@ -396,8 +378,7 @@ app.post('/wallet/topup', auth, strict, wrap(async (req, res) => {
   res.json({ message: 'Enter your M-Pesa PIN on your phone', id: txId, kes: amount, checkout_id: r.CheckoutRequestID });
 }));
 
-// Withdrawal REQUEST: the money is held (debited) now, but nothing is sent to M-Pesa until an agent (PIN + admin's box signature) or an admin approves it.
-// Rejecting refunds the client. Deposits are unchanged and stay direct.
+// Withdraw to M-Pesa (B2C): debit first, refund if it fails
 app.post('/wallet/withdraw', auth, strict, wrap(async (req, res) => {
   const amount = cents(req.body.usd), kes = kesOut(amount); // amount = USD cents debited, kes = M-Pesa payout
   if (kes < 10 || kes > 150000) throw new Error('That amount cannot be sent through M-Pesa');
@@ -409,185 +390,27 @@ app.post('/wallet/withdraw', auth, strict, wrap(async (req, res) => {
   if (!(await bcrypt.compare(String(req.body.password || ''), u.pass_hash))) { lockFail(wk); console.warn('SECURITY: wrong password on withdraw, user', req.uid, req.ip); throw new Error('Wrong password. Withdrawal not started.'); }
   lockClear(wk);
   if (db.prepare("SELECT 1 FROM txs WHERE user_id=? AND kind='withdraw' AND status='review'").get(req.uid)) throw new Error('You have a withdrawal under review. Support will clear it before the next one.');
-  if (db.prepare("SELECT 1 FROM txs WHERE user_id=? AND kind='withdraw' AND status='awaiting'").get(req.uid)) throw new Error('You already have a withdrawal waiting for approval.');
-  const day = db.prepare("SELECT COALESCE(SUM(amount),0) AS s FROM txs WHERE user_id=? AND kind='withdraw' AND status NOT IN ('failed','rejected') AND created_at > datetime('now','-1 day')").get(req.uid).s;
+  const day = db.prepare("SELECT COALESCE(SUM(amount),0) AS s FROM txs WHERE user_id=? AND kind='withdraw' AND status!='failed' AND created_at > datetime('now','-1 day')").get(req.uid).s;
   if (day + amount > WD_DAILY_USD * 100) { console.warn('SECURITY: daily withdrawal cap hit, user', req.uid); throw new Error(`Daily withdrawal limit is $${WD_DAILY_USD}. Try again later or contact support.`); }
-  const hr = db.prepare("SELECT COUNT(*) AS n FROM txs WHERE user_id=? AND kind='withdraw' AND status NOT IN ('failed','rejected') AND created_at > datetime('now','-1 hour')").get(req.uid).n;
+  const hr = db.prepare("SELECT COUNT(*) AS n FROM txs WHERE user_id=? AND kind='withdraw' AND status!='failed' AND created_at > datetime('now','-1 hour')").get(req.uid).n;
   if (hr >= WD_PER_HOUR) { console.warn('SECURITY: withdrawal rate cap hit, user', req.uid); throw new Error('Too many withdrawals in the last hour. Please try again later.'); }
-  const txId = db.transaction(() => {
-    const id = db.prepare("INSERT INTO txs(user_id,kind,amount,kes,status) VALUES(?,'withdraw',?,?,'awaiting')").run(req.uid, amount, kes).lastInsertRowid;
-    post(req.uid, id, 'debit', -amount); // held; refunded if rejected
-    return id;
-  })();
-  res.json({ message: 'Withdrawal request sent. It will be paid once an agent approves it.', tx_id: txId, status: 'awaiting' });
-}));
-
-// ---- Withdrawal approval ----
-// Agent = a user the admin promoted (role 'agent') with their own PIN. To approve, an agent needs PIN + the admin's box signature (20x20 grid, boxes tapped in order).
-// Wrong PIN/signature is logged; 3 wrong tries lock that agent until an admin unlocks them. An admin can approve directly. Rejecting refunds the client.
-const agentOrAdmin = (req, res, next) => ['admin', 'agent'].includes(req.role) ? next() : res.status(403).json({ error: 'Agents only' });
-const agentLimit = rateLimit({ windowMs: 15 * 60_000, limit: 120 });
-const SIG_MAX_FAILS = 3;
-const sigNorm = (taps) => {
-  if (!Array.isArray(taps) || !taps.length || taps.length > 400) throw new Error('Tap the boxes first');
-  const t = taps.map(Number);
-  if (t.some((n) => !Number.isInteger(n) || n < 0 || n > 399) || new Set(t).size !== t.length) throw new Error('Invalid signature');
-  return t;
-};
-const sigHash = (salt, taps) => crypto.scryptSync(taps.join(','), salt, 32).toString('hex');
-const getSig = () => { const r = db.prepare("SELECT v FROM kv WHERE k='wd_sig'").get(); return r ? JSON.parse(r.v) : null; };
-const agentLocked = (uid) => db.prepare('SELECT sig_fails FROM users WHERE id=?').get(uid).sig_fails >= SIG_MAX_FAILS;
-
-// Sends the held money. Same safety as before: refunded if M-Pesa says no, held for review if the outcome is unknown.
-async function releaseWithdrawal(txId, byId, how) {
-  const t = db.prepare("SELECT * FROM txs WHERE id=? AND kind='withdraw'").get(txId);
-  if (!t || t.status !== 'awaiting') throw new Error('This request is no longer waiting for approval');
-  b2cReady();
-  const u = db.prepare('SELECT phone FROM users WHERE id=?').get(t.user_id);
-  if (db.prepare("UPDATE txs SET status='pending' WHERE id=? AND status='awaiting'").run(txId).changes !== 1) throw new Error('Someone else just handled this request');
-  audit(byId, 'wd_approve', t.user_id, `tx ${txId} $${t.amount / 100} = KES ${t.kes} (${how})`);
+  const txId = db.prepare("INSERT INTO txs(user_id,kind,amount,kes) VALUES(?,'withdraw',?,?)").run(req.uid, amount, kes).lastInsertRowid;
+  try { post(req.uid, txId, 'debit', -amount); }
+  catch (e) { db.prepare("UPDATE txs SET status='failed' WHERE id=?").run(txId); throw e; }
   try {
-    const st = await sendPayout(u, txId, t.kes);
-    return st === 'done' ? "Approved and sent to the client's M-Pesa." : 'Approved. Sent to M-Pesa, waiting for confirmation.';
+    const st = await sendPayout(u, txId, kes);
+    res.json({ message: st === 'done' ? 'Withdrawal sent to your M-Pesa' : 'Withdrawal processing', tx_id: txId });
   } catch (e) {
-    if (e.unknown) {
+    if (e.unknown) { // do NOT refund: the payout may have gone through. An admin resolves it from the statement.
       db.prepare("UPDATE txs SET status='review' WHERE id=?").run(txId);
-      throw new Error('M-Pesa did not answer. Do not retry: check the statement, then settle it in Transactions.');
+      throw new Error('Withdrawal status unknown. Do not retry: support will confirm it shortly.');
     }
     if (e.held) throw e;
-    post(t.user_id, txId, 'refund', t.amount);
+    post(req.uid, txId, 'refund', amount);
     db.prepare("UPDATE txs SET status='failed' WHERE id=?").run(txId);
     throw e;
   }
-}
-
-app.get('/agent/me', auth, agentOrAdmin, wrap(async (req, res) => { res.json({ role: req.role, locked: req.role === 'agent' && agentLocked(req.uid) }); }));
-app.get('/agent/withdrawals', auth, agentOrAdmin, wrap(async (req, res) => {
-  res.json(db.prepare("SELECT t.id,t.amount,t.kes,t.created_at,u.email,u.phone FROM txs t JOIN users u ON u.id=t.user_id WHERE t.kind='withdraw' AND t.status='awaiting' ORDER BY t.id").all().map((r) => ({ ...r, phone: mask(r.phone) })));
 }));
-app.post('/agent/withdrawals/:id/approve', auth, agentOrAdmin, agentLimit, wrap(async (req, res) => {
-  const id = Number(req.params.id);
-  if (req.role === 'agent') {
-    const me = db.prepare('SELECT sig_fails, agent_pin_hash FROM users WHERE id=?').get(req.uid);
-    if (me.sig_fails >= SIG_MAX_FAILS) throw new Error('You are locked out. Ask an admin to unlock you.');
-    const own = db.prepare("SELECT user_id FROM txs WHERE id=? AND kind='withdraw'").get(id);
-    if (own && own.user_id === req.uid) throw new Error('You cannot approve your own withdrawal');
-    const sig = getSig();
-    if (!sig) throw new Error('The admin has not set the signature yet');
-    if (!me.agent_pin_hash) throw new Error('No PIN is set for you. Ask an admin.');
-    const pinOk = await bcrypt.compare(String(req.body.pin || ''), me.agent_pin_hash);
-    let sigOk = false; try { sigOk = sameSecret(sigHash(sig.salt, sigNorm(req.body.taps)), sig.hash); } catch {}
-    if (!(pinOk && sigOk)) {
-      const fails = me.sig_fails + 1;
-      db.prepare('UPDATE users SET sig_fails=? WHERE id=?').run(fails, req.uid);
-      audit(req.uid, 'wd_sig_fail', null, `tx ${id}, wrong ${pinOk ? 'signature' : 'PIN or signature'}, attempt ${fails}, ip ${req.ip}`);
-      console.warn('SECURITY: wrong agent PIN/signature, agent', req.uid, 'attempt', fails);
-      throw new Error(fails >= SIG_MAX_FAILS ? 'Wrong PIN or signature. You are now locked out until an admin unlocks you.' : `Wrong PIN or signature. ${SIG_MAX_FAILS - fails} ${SIG_MAX_FAILS - fails === 1 ? 'try' : 'tries'} left.`);
-    }
-    db.prepare('UPDATE users SET sig_fails=0 WHERE id=?').run(req.uid);
-  }
-  res.json({ ok: true, message: await releaseWithdrawal(id, req.uid, req.role === 'agent' ? 'agent: PIN + signature' : 'admin') });
-}));
-app.post('/agent/withdrawals/:id/reject', auth, agentOrAdmin, agentLimit, wrap(async (req, res) => {
-  const id = Number(req.params.id);
-  if (req.role === 'agent' && agentLocked(req.uid)) throw new Error('You are locked out. Ask an admin to unlock you.');
-  db.transaction(() => {
-    const t = db.prepare("SELECT * FROM txs WHERE id=? AND kind='withdraw'").get(id);
-    if (!t || t.status !== 'awaiting') throw new Error('This request is no longer waiting for approval');
-    post(t.user_id, id, 'refund', t.amount);
-    db.prepare("UPDATE txs SET status='rejected' WHERE id=?").run(id);
-    audit(req.uid, 'wd_reject', t.user_id, `tx ${id} $${t.amount / 100}`);
-  })();
-  res.json({ ok: true });
-}));
-
-// ---- Storage: where the data lives, how full it is, automatic backups, restore ----
-const BK_DIR = path.join(path.dirname(DB_FILE), 'backups');
-const QUOTA = Number(E.STORAGE_QUOTA_MB || 1024) * 1024 * 1024;
-const fsize = (f) => { try { return fs.statSync(f).size; } catch (e) { return 0; } };
-const dirSize = (d) => { try { return fs.readdirSync(d).reduce((n, f) => n + fsize(path.join(d, f)), 0); } catch (e) { return 0; } };
-const bootAt = new Date().toISOString().slice(0, 19).replace('T', ' ');
-if (!db.prepare("SELECT 1 FROM kv WHERE k='db_created'").get()) db.prepare("INSERT INTO kv(k,v) VALUES('db_created',?)").run(bootAt);
-db.prepare("INSERT INTO kv(k,v) VALUES('boots','1') ON CONFLICT(k) DO UPDATE SET v=CAST(v AS INTEGER)+1").run();
-const listBackups = () => { try { return fs.readdirSync(BK_DIR).filter((f) => /^wallet-.*\.db$/.test(f)).sort().reverse().map((f) => ({ name: f, bytes: fsize(path.join(BK_DIR, f)) })); } catch (e) { return []; } };
-async function autoBackup() {
-  try {
-    fs.mkdirSync(BK_DIR, { recursive: true });
-    const name = 'wallet-' + new Date().toISOString().slice(0, 13).replace('T', '-') + 'h.db'; // one per hour at most
-    if (!fs.existsSync(path.join(BK_DIR, name))) await db.backup(path.join(BK_DIR, name));
-    listBackups().slice(Number(E.BACKUPS_KEEP || 14)).forEach((b) => { try { fs.unlinkSync(path.join(BK_DIR, b.name)); } catch (e) {} });
-  } catch (e) { console.warn('Auto-backup failed:', e.message); }
-}
-setTimeout(autoBackup, 60_000); setInterval(autoBackup, 6 * 3600_000);
-const stageRestore = (file) => {
-  const t = new Database(file, { readonly: true });
-  try { if (!t.prepare("SELECT name FROM sqlite_master WHERE name='users'").get()) throw new Error('That file is not a Tradecoin database'); t.prepare('SELECT COUNT(*) FROM users').get(); } finally { t.close(); }
-  fs.copyFileSync(file, DB_FILE + '.incoming');
-};
-const restartSoon = () => setTimeout(() => process.exit(0), 800); // the host restarts the server; the restore is applied on boot
-app.get('/admin/storage', auth, adminOnly, wrap(async (req, res) => {
-  const persistent = !E.RENDER || DB_FILE.startsWith('/var/data');
-  let disk = null; try { const f = fs.statfsSync(path.dirname(DB_FILE)); disk = { total: f.blocks * f.bsize, free: f.bavail * f.bsize }; } catch (e) {}
-  const used = fsize(DB_FILE) + fsize(DB_FILE + '-wal') + dirSize(BK_DIR);
-  res.json({ db_path: DB_FILE, persistent, used, quota: QUOTA, disk, users: db.prepare('SELECT COUNT(*) AS n FROM users').get().n, txs: db.prepare('SELECT COUNT(*) AS n FROM txs').get().n,
-    db_created: db.prepare("SELECT v FROM kv WHERE k='db_created'").get().v, started: bootAt, boots: Number(db.prepare("SELECT v FROM kv WHERE k='boots'").get().v), backups: listBackups() });
-}));
-app.post('/admin/backup-now', auth, adminOnly, wrap(async (req, res) => {
-  fs.mkdirSync(BK_DIR, { recursive: true });
-  const name = 'wallet-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.db';
-  await db.backup(path.join(BK_DIR, name)); audit(req.uid, 'backup_now', null, name); res.json({ ok: true, name });
-}));
-app.get('/admin/backups/:name', auth, adminOnly, (req, res) => {
-  if (!/^wallet-[\w.-]+\.db$/.test(req.params.name)) return res.sendStatus(400);
-  res.download(path.join(BK_DIR, req.params.name));
-});
-app.post('/admin/restore-backup', auth, adminOnly, wrap(async (req, res) => {
-  const name = String(req.body.name || ''); if (!/^wallet-[\w.-]+\.db$/.test(name) || !fs.existsSync(path.join(BK_DIR, name))) throw new Error('Backup not found');
-  stageRestore(path.join(BK_DIR, name)); audit(req.uid, 'restore', null, name); res.json({ ok: true }); restartSoon();
-}));
-app.post('/admin/restore', auth, adminOnly, express.raw({ type: '*/*', limit: '200mb' }), wrap(async (req, res) => {
-  const b = req.body; if (!Buffer.isBuffer(b) || b.length < 1024 || b.slice(0, 15).toString() !== 'SQLite format 3') throw new Error('That is not a database backup file');
-  const tmp = DB_FILE + '.upload'; fs.writeFileSync(tmp, b);
-  try { stageRestore(tmp); } finally { try { fs.unlinkSync(tmp); } catch (e) {} }
-  audit(req.uid, 'restore', null, 'uploaded file ' + b.length + ' bytes'); res.json({ ok: true }); restartSoon();
-}));
-
-// Admin: minimum deposit/withdraw amount (read by /wallet/topup and /wallet/withdraw)
-app.get('/admin/min-deposit', auth, adminOnly, wrap(async (req, res) => { res.json({ min_usd: minUsd(), default_usd: MIN_USD, max_usd: MAX_USD }); }));
-app.post('/admin/min-deposit', auth, adminOnly, wrap(async (req, res) => {
-  const n = Math.round(Number(req.body.min_usd) * 100) / 100;
-  if (!Number.isFinite(n) || n < 0.01 || n > Math.min(100, MAX_USD)) throw new Error(`Minimum must be between $0.01 and $${Math.min(100, MAX_USD)}`);
-  db.prepare("INSERT INTO kv(k,v) VALUES('min_usd',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v").run(String(n));
-  audit(req.uid, 'min_deposit', null, `$${n}`);
-  res.json({ ok: true, min_usd: n });
-}));
-
-// Admin: set the signature, manage agents.
-app.get('/admin/signature', auth, adminOnly, wrap(async (req, res) => { const g = getSig(); res.json(g ? { set: true, length: g.len, updated_at: g.at } : { set: false }); }));
-app.post('/admin/signature', auth, adminOnly, wrap(async (req, res) => {
-  const taps = sigNorm(req.body.taps);
-  if (taps.length < 6) throw new Error('Use at least 6 boxes');
-  const salt = crypto.randomBytes(16).toString('hex');
-  db.prepare("INSERT INTO kv(k,v) VALUES('wd_sig',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v").run(JSON.stringify({ salt, hash: sigHash(salt, taps), len: taps.length, at: new Date().toISOString().slice(0, 16).replace('T', ' ') }));
-  audit(req.uid, 'sig_set', null, `${taps.length} boxes`);
-  res.json({ ok: true });
-}));
-app.get('/admin/agents', auth, adminOnly, wrap(async (req, res) => {
-  res.json(db.prepare("SELECT id,email,phone,sig_fails,agent_pin_hash IS NOT NULL AS has_pin FROM users WHERE role='agent' ORDER BY id").all().map((a) => ({ ...a, locked: a.sig_fails >= SIG_MAX_FAILS })));
-}));
-const pinOk = (p) => { p = String(p || ''); if (!/^\d{4,8}$/.test(p)) throw new Error('PIN must be 4 to 8 digits'); return p; };
-app.post('/admin/agents', auth, adminOnly, wrap(async (req, res) => {
-  const u = db.prepare('SELECT id, role FROM users WHERE phone=?').get(normPhone(req.body.phone));
-  if (!u) throw new Error('No account with that phone number. The agent must register first.');
-  if (u.role !== 'user') throw new Error('That account cannot be made an agent');
-  db.prepare("UPDATE users SET role='agent', agent_pin_hash=?, sig_fails=0 WHERE id=?").run(bcrypt.hashSync(pinOk(req.body.pin), 10), u.id);
-  audit(req.uid, 'agent_add', u.id, '');
-  res.json({ ok: true });
-}));
-const agentRow = (id) => { const a = db.prepare("SELECT id FROM users WHERE id=? AND role='agent'").get(Number(id)); if (!a) throw new Error('Agent not found'); return a.id; };
-app.post('/admin/agents/:id/unlock', auth, adminOnly, wrap(async (req, res) => { const id = agentRow(req.params.id); db.prepare('UPDATE users SET sig_fails=0 WHERE id=?').run(id); audit(req.uid, 'agent_unlock', id, ''); res.json({ ok: true }); }));
-app.post('/admin/agents/:id/pin', auth, adminOnly, wrap(async (req, res) => { const id = agentRow(req.params.id); db.prepare('UPDATE users SET agent_pin_hash=?, sig_fails=0 WHERE id=?').run(bcrypt.hashSync(pinOk(req.body.pin), 10), id); audit(req.uid, 'agent_pin', id, ''); res.json({ ok: true }); }));
-app.post('/admin/agents/:id/remove', auth, adminOnly, wrap(async (req, res) => { const id = agentRow(req.params.id); db.prepare("UPDATE users SET role='user', agent_pin_hash=NULL, sig_fails=0 WHERE id=?").run(id); audit(req.uid, 'agent_remove', id, ''); res.json({ ok: true }); }));
 
 // ---- Admin / agent (developer) routes ----
 const audit = (adminId, action, targetId, detail) =>
@@ -757,6 +580,49 @@ app.post('/admin/transfer', auth, adminOnly, wrap(async (req, res) => {
     post(b.id, inn, 'credit', amount);
     audit(req.uid, 'transfer', a.id, `$${amount / 100} ${a.email} -> ${b.email}: ${note}`);
   })();
+  res.json({ ok: true });
+}));
+
+// ---- Deposit approval (signature board) ----
+app.get('/admin/signature', auth, adminOnly, wrap(async (req, res) => {
+  const p = getSignature();
+  res.json({ set: !!p, length: p ? p.length : 0 });
+}));
+app.post('/admin/signature', auth, adminOnly, wrap(async (req, res) => {
+  const pattern = req.body.pattern;
+  if (!Array.isArray(pattern) || !pattern.length || pattern.length > 100 || !pattern.every((n) => Number.isInteger(n) && n >= 0 && n < 400))
+    throw new Error('Pattern must be 1 to 100 grid positions, each from 0 to 399.');
+  setSignature(pattern);
+  audit(req.uid, 'signature_set', null, pattern.length + '-tap signature saved');
+  res.json({ ok: true, length: pattern.length });
+}));
+app.get('/admin/deposits', auth, adminOnly, wrap(async (req, res) => {
+  res.json(db.prepare(`SELECT t.id,t.amount,t.kes,t.created_at,u.email,u.phone FROM txs t JOIN users u ON u.id=t.user_id WHERE t.kind='topup' AND t.status='awaiting_signature' ORDER BY t.id DESC LIMIT 100`).all());
+}));
+app.post('/admin/deposits/:id/approve', auth, adminOnly, wrap(async (req, res) => {
+  const id = Number(req.params.id), pattern = req.body.pattern;
+  if (!Array.isArray(pattern) || !pattern.length) throw new Error('Enter the signature first.');
+  const saved = getSignature();
+  if (!saved) throw new Error('No signature has been set by the admin yet.');
+  const match = pattern.length === saved.length && pattern.every((v, i) => v === saved[i]);
+  if (!match) { audit(req.uid, 'deposit_signature_failed', id, 'wrong signature entered'); throw new Error('Signature does not match. Deposit not approved.'); }
+  let result;
+  db.transaction(() => {
+    const t = db.prepare("SELECT * FROM txs WHERE id=? AND kind='topup' AND status='awaiting_signature'").get(id);
+    if (!t) throw new Error('This deposit is not waiting for approval.');
+    post(t.user_id, t.id, 'credit', t.amount);
+    db.prepare("UPDATE txs SET status='success' WHERE id=?").run(id);
+    audit(req.uid, 'deposit_approved', t.user_id, `tx ${id} $${(t.amount / 100).toFixed(2)}`);
+    result = t;
+  })();
+  res.json({ ok: true });
+}));
+app.post('/admin/deposits/:id/reject', auth, adminOnly, wrap(async (req, res) => {
+  const id = Number(req.params.id);
+  const t = db.prepare("SELECT * FROM txs WHERE id=? AND kind='topup' AND status='awaiting_signature'").get(id);
+  if (!t) throw new Error('This deposit is not waiting for approval.');
+  db.prepare("UPDATE txs SET status='failed' WHERE id=?").run(id);
+  audit(req.uid, 'deposit_rejected', t.user_id, `tx ${id} $${(t.amount / 100).toFixed(2)}`);
   res.json({ ok: true });
 }));
 
@@ -974,10 +840,6 @@ try { db.exec("ALTER TABLE mk_trades ADD COLUMN mode TEXT NOT NULL DEFAULT 'demo
 const MK_ACCTS = ['coinvalue', 'moneytransfer', 'fees', 'escrow', 'surplus'];
 MK_ACCTS.forEach((k) => db.prepare('INSERT OR IGNORE INTO mk_demo_acct(k) VALUES(?)').run(k));
 db.prepare('UPDATE mk_demo_acct SET bal=0 WHERE bal<0').run(); // repair: practice accounts may never be negative
-if (!db.prepare("SELECT 1 FROM kv WHERE k='demo_seed'").get()) { // one time: practice money only (set DEMO_START_USD to change, 0 to turn off)
-  db.prepare("UPDATE mk_demo_acct SET bal=? WHERE k='coinvalue' AND bal=0").run(Math.round(Number(E.DEMO_START_USD ?? 50) * 100));
-  db.prepare("INSERT INTO kv(k,v) VALUES('demo_seed','1')").run();
-}
 // Live escrow: holds the stakes of open trades. A house account the admin cannot transfer from.
 if (!houseRow('escrow')) db.prepare("INSERT INTO users(email,phone,pass_hash,role) VALUES('escrow@system.local','254000000020',?,'house')").run(bcrypt.hashSync(crypto.randomBytes(24).toString('hex'), 10));
 for (let i = 0; i < 1500; i++) simTickAll();
@@ -1148,8 +1010,8 @@ app.post('/mpesa/stk-callback/:secret', guard, (req, res) => {
           const receipt = (items.find(i => i.Name === 'MpesaReceiptNumber') || {}).Value;
           const paid = (items.find(i => i.Name === 'Amount') || {}).Value;
           if (Number(paid) === tx.kes) {
-            post(tx.user_id, tx.id, 'credit', tx.amount);
-            db.prepare("UPDATE txs SET status='success', receipt=?, raw=? WHERE id=?").run(receipt, JSON.stringify(c), tx.id);
+            // Money received from M-Pesa, but not yet added to the wallet: an agent must approve it with the signature first.
+            db.prepare("UPDATE txs SET status='awaiting_signature', receipt=?, raw=? WHERE id=?").run(receipt, JSON.stringify(c), tx.id);
           } else db.prepare("UPDATE txs SET status='review', raw=? WHERE id=?").run(JSON.stringify(c), tx.id);
         } else db.prepare("UPDATE txs SET status='failed', raw=? WHERE id=?").run(JSON.stringify(c), tx.id);
       })();
