@@ -52,16 +52,6 @@
   @keyframes wp{0%{transform:translateY(14px);opacity:0}18%{transform:none;opacity:1}82%{transform:none;opacity:1}100%{transform:translateY(-10px);opacity:0}}
   #ibar{width:180px;height:3px;background:#222;margin-top:14px;border-radius:3px;overflow:hidden}#ibar b{display:block;height:100%;width:0;background:linear-gradient(90deg,#3b82f6,#a855f7,#22c55e);animation:ld 6.5s linear forwards}@keyframes ld{to{width:100%}}
   #iskip{position:absolute;bottom:22px;background:none;border:0;color:#777;font-size:13px}
-  /* ---- admin menu: stacked vertically inside the triple-line (hamburger) button, on every screen size ---- */
-  main{max-width:1240px}
-  #app{display:block}
-  #menu{display:flex;align-items:center;gap:10px;position:sticky;top:8px;z-index:70;margin:0 0 12px;padding:12px 16px;font-size:18px;background:#fff;color:#000;border-radius:10px;width:auto}
-  #menu b{font-size:24px;line-height:1}
-  #app>nav{position:fixed;inset:0 auto 0 0;width:80%;max-width:300px;z-index:80;transform:translateX(-110%);transition:transform .2s;display:flex;flex-direction:column;gap:4px;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:0 14px 14px 0;padding:70px 12px 16px;margin:0}
-  #app>nav.open{transform:none;box-shadow:0 0 0 100vmax #000a}
-  #app>nav button{width:100%;text-align:left;background:transparent;border:1px solid transparent;padding:13px 14px;border-radius:10px;flex:none}
-  #app>nav button:hover{background:#161616} #app>nav button.on{background:#fff;color:#000}
-  #app>nav #logout{margin-top:10px;border-color:#2b2b2b;color:#ff8a85}
   /* ---- visual editor ---- */
   .ed{display:block} .edbar{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;align-items:center} .edbar button,.edbar select{padding:9px 11px;font-size:14px;border-radius:8px;border:1px solid var(--line);background:#111;color:var(--text)} .edbar button.on{background:#fff;color:#000}
   .edmain{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:12px;align-items:start} @media(max-width:1100px){.edmain{grid-template-columns:1fr}}
@@ -71,6 +61,32 @@
   .edtabs{display:flex;gap:4px;margin-bottom:10px} .edtabs button{flex:1;padding:9px 6px;font-size:14px} .edtabs button.on{background:#fff;color:#000}
   .edl{display:block;font-size:12px;color:var(--mute);margin:6px 0} .edl input,.edl select{margin:3px 0 0;padding:9px;font-size:14px;width:100%;background:#000;color:var(--text);border:1px solid var(--line);border-radius:8px}
   .edg{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:6px} .acc2{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:8px;border:1px solid var(--line);border-radius:8px;margin:5px 0;font-size:14px} .acc2.on{border-color:#a855f7} .acc2 button{padding:5px 9px;font-size:13px}
+  /* ---- MOCKUP THEME: light page, navy drawer, bottom tab bar ---- */
+  :root{--bg:#eceef4;--card:#ffffff;--line:#e3e6ef;--text:#0f1245;--mute:#6a6f93;--blue:#2f54e0;--navy:#12125f;--teal:#2a8f93}
+  body{background:#eceef4 !important;color:var(--text)} main{max-width:1100px;padding:14px 16px 120px}
+  .ic{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+  #top{display:flex;justify-content:space-between;align-items:center;margin:4px 0 6px}
+  #menu{background:transparent !important;border:0 !important;padding:8px;color:#2b3a8f}
+  .admtag{display:flex;align-items:center;gap:6px;background:#0f1245;color:#fff;border-radius:10px;padding:7px 12px;font-weight:700;font-size:15px}
+  #ptitle{font-size:32px;font-weight:800;margin:10px 4px 14px;color:#0f1245;letter-spacing:-.5px}
+  #app>nav{position:fixed;inset:0 auto 0 0;width:80%;max-width:330px;z-index:80;transform:translateX(-110%);transition:transform .22s;display:flex;flex-direction:column;gap:6px;overflow:auto;background:var(--navy);border-radius:0 34px 34px 0;padding:44px 14px 24px;margin:0;border:0}
+  #app>nav.open{transform:none;box-shadow:0 0 0 100vmax #0f12458c}
+  .navtag{align-self:flex-start;background:#3b2a3f;color:#f3b4a0;border-radius:8px;padding:5px 12px;margin:0 0 14px 8px;font-size:15px;letter-spacing:.5px}
+  #app>nav button{display:flex;align-items:center;gap:16px;width:100%;text-align:left;background:transparent !important;color:#fff !important;border:0 !important;padding:14px 16px;border-radius:14px;font-size:18px;font-weight:500;flex:none}
+  #app>nav button.on{background:var(--teal) !important} #app>nav #logout{margin-top:12px;color:#ffb4ae !important}
+  #tabbar{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:760px;z-index:60;display:flex;background:#fff;border-radius:30px 30px 0 0;box-shadow:0 -8px 30px #1a2a6a1f;padding:10px 6px calc(12px + env(safe-area-inset-bottom,0px))}
+  #tabbar button{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;background:transparent !important;color:#7b80a3 !important;border:0 !important;font-size:13px;font-weight:500;padding:6px 0;position:relative}
+  #tabbar button.on{color:var(--blue) !important} #tabbar button.on:after{content:"";position:absolute;top:-2px;right:calc(50% - 22px);width:8px;height:8px;border-radius:50%;background:var(--blue)}
+  .card{background:#fff;border:1px solid var(--line) !important;border-top:1px solid var(--line) !important;border-radius:20px;box-shadow:0 8px 26px #1a2a6a12}
+  input,select,textarea{background:#f4f5fa !important;color:var(--text) !important;border:1px solid var(--line) !important;border-radius:12px}
+  button{background:#eef0f8;color:var(--text);border:1px solid var(--line);border-radius:12px} button.go{background:var(--blue) !important;color:#fff !important;border-color:var(--blue) !important}
+  button.bad{background:#ef4444;color:#fff} button.warn{background:#a855f7;color:#fff} .row button.on{background:var(--blue) !important;color:#fff !important}
+  .tag{background:#eef0f8;color:var(--text)} .aibox{background:#f4f5fa} .scell{background:#dfe3f0} .mute{color:var(--mute)} .big{color:#0f1245}
+  .badge.demo{background:#fff4d6;color:#7a5200} .badge.live{background:#ffe2e2;color:#9b1c1c} .badge.both{background:#ece3ff;color:#4c2a9a}
+  .err{color:#c0362c} .ok{color:#15803d}
+  .edbar button,.edbar select{background:#fff;color:var(--text);border:1px solid var(--line)} .edbar button.on,.edtabs button.on,.edside button.on{background:var(--blue) !important;color:#fff !important}
+  .edstage{background:#dfe3f0;border-color:var(--line)} .edside{background:#fff;border-color:var(--line)} .edl input,.edl select{background:#f4f5fa !important}
+  .acc2{border-color:var(--line)} .acc2.on{border-color:var(--blue)} .edl{color:var(--mute)}
 </style>
 </head>
 <body>
@@ -90,23 +106,27 @@ var t=setTimeout(n,500);it.addEventListener("click",end);setTimeout(end,14000)})
   </div>
 
   <div id="app" class="hide">
-    <button id="menu"><b>☰</b> Menu</button>
+    <header id="top"><button id="menu" aria-label="Open menu"><svg viewBox="0 0 40 30" width="40" height="30"><path d="M3 5h34M3 15h34M3 25h34" stroke="#2b3a8f" stroke-width="4" stroke-linecap="round"/></svg></button><span class="admtag"><svg class="ic" viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg>ADMIN</span></header>
     <nav id="nav">
-      <button data-v="summary" class="on">Summary</button>
-      <button data-v="users">Users</button>
-      <button data-v="agent">Agent</button>
-      <button data-v="deposits">Deposits</button>
-      <button data-v="transfer">Transfer</button>
-      <button data-v="treasury">Treasury</button>
-      <button data-v="market">Market</button>
-      <button data-v="txs">Transactions</button>
-      <button data-v="log">Log</button>
-      <button data-v="editor">🎨 Editor</button>
-      <button data-v="site">⚙ Site settings</button>
-      <button id="logout">Log out</button>
+      <div class="navtag">ADMIN</div>
+      <button data-v="summary" class="on"><svg class="ic" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg><span>Summary</span></button>
+      <button data-v="users"><svg class="ic" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14c3 0 5 1.8 5 5"/></svg><span>Users</span></button>
+      <button data-v="agent"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/></svg><span>Agent</span></button>
+      <button data-v="deposits"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg><span>Deposits</span></button>
+      <button data-v="transfer"><svg class="ic" viewBox="0 0 24 24"><path d="M4 12h16M14 6l6 6-6 6"/></svg><span>Transfer</span></button>
+      <button data-v="treasury"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="9" width="18" height="11" rx="2"/><path d="M8 9V6a4 4 0 0 1 8 0v3"/></svg><span>Treasury</span></button>
+      <button data-v="market"><svg class="ic" viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></svg><span>Market</span></button>
+      <button data-v="multiplier"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg><span>Multiplier</span></button>
+      <button data-v="txs"><svg class="ic" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></svg><span>Transactions</span></button>
+      <button data-v="log"><svg class="ic" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7"/></svg><span>Log</span></button>
+      <button data-v="editor"><svg class="ic" viewBox="0 0 24 24"><path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/></svg><span>Editor</span></button>
+      <button data-v="site"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></svg><span>Site settings</span></button>
+      <button id="logout"><svg class="ic" viewBox="0 0 24 24"><path d="M9 4H5v16h4M16 8l4 4-4 4M20 12H9"/></svg><span>Log out</span></button>
     </nav>
+    <h2 id="ptitle">Summary</h2>
     <div class="err" id="msg"></div>
     <div id="view"></div>
+    <div id="tabbar"><button data-v="summary"><svg class="ic" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg><span>Summary</span></button><button data-v="market"><svg class="ic" viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></svg><span>Market</span></button><button data-v="transfer"><svg class="ic" viewBox="0 0 24 24"><path d="M4 12h16M14 6l6 6-6 6"/></svg><span>Transfer</span></button><button data-v="txs"><svg class="ic" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></svg><span>History</span></button><button data-v="editor"><svg class="ic" viewBox="0 0 24 24"><path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/></svg><span>Editor</span></button></div>
   </div>
 </main>
 
@@ -116,12 +136,24 @@ async function editor() {
   if (window.__edKey) document.removeEventListener('keydown', window.__edKey);
   const C = await fetch('/site/config', { cache: 'no-store' }).then((r) => r.json()).catch(() => ({}));
   const norm = (c) => Object.assign({ layout: 1, title: '', vars: {}, css: '', texts: [], styles: [], blocks: [], hideTabs: [] }, c || {});
-  let cfg = norm(C), sel = null, picked = null, tab = 'design', undo = [], redo = [], snap = true, picking = false, W = 390, lastKey = '', lastT = 0, fw, fd, hov;
+  let cfg = norm(C), sel = null, picked = null, tab = 'elements', clip = null, swt = 'fill', zoom = 1, undo = [], redo = [], snap = true, picking = false, W = 390, lastKey = '', lastT = 0, fw, fd, hov;
   let nextId = Math.max(0, ...cfg.blocks.map((b) => b.id || 0)) + 1;
   const LAY = ['Classic', 'Wide pro', 'Compact', 'Centered app', 'Sidebar', 'Gold luxe', 'Neon', 'Light clean', 'Rounded cards', 'Terminal'];
-  const BASE = { x: 60, y: 80, o: 1, fw: 600, al: 'center', rot: 0, z: 1, bw: 0, bc: '#ffffff', link: '', src: '', hide: false, fill: 'transparent', col: '#ffffff', fs: 16, r: 0, txt: '' };
+  const FONTS = [['System', ''], ['Serif', 'Georgia,serif'], ['Times', '"Times New Roman",serif'], ['Mono', 'ui-monospace,Menlo,Consolas,monospace'], ['Script', '"Brush Script MT","Segoe Script",cursive'], ['Impact', 'Impact,"Arial Black",sans-serif'], ['Rounded', '"Trebuchet MS",sans-serif'], ['Verdana', 'Verdana,sans-serif'], ['Palatino', 'Palatino,"Book Antiqua",serif'], ['Courier', '"Courier New",monospace']];
+  const EMO = '⭐🔥💰💵💎🚀📈📉✅❌⚡🎁🏆👑💸🪙📱🔒🛡️❤️👍🎉🌟💡📣🔔🎯💪🌍☀️🌙⚽🎮🎵📷✨🍀🥇💹🧠😀😎🤝'.match(/\p{Extended_Pictographic}(\uFE0F)?/gu) || [];
+  const PAL = ['#ffffff', '#000000', '#111827', '#6b7280', '#ef4444', '#f97316', '#f59e0b', '#facc15', '#84cc16', '#22c55e', '#14b8a6', '#06b6d4', '#3b82f6', '#2563eb', '#6366f1', '#8b5cf6', '#a855f7', '#d946ef', '#ec4899', '#f43f5e', '#7f1d1d', '#14532d', '#1e3a8a', '#4c1d95'];
+  const GRAD = [['#6d28d9', '#2563eb'], ['#f59e0b', '#ef4444'], ['#22c55e', '#06b6d4'], ['#ec4899', '#8b5cf6'], ['#facc15', '#f97316'], ['#0f172a', '#334155'], ['#14b8a6', '#3b82f6'], ['#ef4444', '#7f1d1d']];
+  const TPL = {
+    'Hero banner': [{ t: 'box', x: 20, y: 0, w: 480, h: 160, r: 18, g1: '#6d28d9', g2: '#2563eb' }, { t: 'text', x: 40, y: 22, w: 420, h: 44, txt: 'Trade smarter', fs: 32, fw: 800, al: 'left' }, { t: 'text', x: 40, y: 70, w: 420, h: 30, txt: 'Fast, simple and secure', fs: 16, fw: 400, al: 'left' }, { t: 'btn', x: 40, y: 108, w: 150, h: 38, txt: 'Start now', fill: '#ffffff', col: '#111111', r: 19 }],
+    'Sale badge': [{ t: 'circle', x: 190, y: 0, w: 130, h: 130, g1: '#ef4444', g2: '#f59e0b', sh: 'soft' }, { t: 'text', x: 190, y: 40, w: 130, h: 36, txt: 'SALE', fs: 28, fw: 800 }, { t: 'text', x: 190, y: 74, w: 130, h: 24, txt: 'today only', fs: 14, fw: 600 }],
+    'Announcement bar': [{ t: 'box', x: 20, y: 0, w: 480, h: 46, r: 12, fill: '#facc15' }, { t: 'text', x: 30, y: 8, w: 460, h: 30, txt: '📣 New: write your announcement here', fs: 15, fw: 700, col: '#111111' }],
+    'Call to action': [{ t: 'box', x: 40, y: 0, w: 440, h: 170, r: 20, fill: '#111827', bw: 2, bc: '#a855f7', sh: 'glow' }, { t: 'text', x: 60, y: 22, w: 400, h: 40, txt: 'Ready to start?', fs: 26, fw: 800 }, { t: 'text', x: 60, y: 66, w: 400, h: 40, txt: 'Join thousands of traders today', fs: 15, fw: 400 }, { t: 'btn', x: 150, y: 116, w: 220, h: 42, txt: 'Create account', fill: '#a855f7', r: 21 }],
+    'Feature card': [{ t: 'box', x: 60, y: 0, w: 400, h: 120, r: 16, fill: '#ffffff', bw: 1, bc: '#e5e7eb', sh: 'soft' }, { t: 'emoji', x: 76, y: 28, w: 64, h: 64, txt: '🚀', fs: 40 }, { t: 'text', x: 150, y: 26, w: 290, h: 30, txt: 'Lightning fast', fs: 20, fw: 800, col: '#111827', al: 'left' }, { t: 'text', x: 150, y: 58, w: 290, h: 40, txt: 'Describe this feature in one line', fs: 14, fw: 400, col: '#4b5563', al: 'left' }]
+  };
+  const BASE = { x: 60, y: 80, o: 1, fw: 600, al: 'center', rot: 0, z: 1, bw: 0, bc: '#ffffff', link: '', src: '', hide: false, fill: 'transparent', col: '#ffffff', fs: 16, r: 0, txt: '', ff: '', it: false, ul: false, up: false, ls: 0, sh: 'none', bl: 0, g1: '', g2: '', ga: 135, an: 'none', fx: false, lk: false };
   const DEF = { text: { t: 'text', w: 200, h: 40, txt: 'Your text', fs: 22 }, btn: { t: 'btn', w: 160, h: 44, txt: 'Button', fill: '#2b6aee', r: 10 }, box: { t: 'box', w: 200, h: 120, fill: '#2b6aee', r: 12 },
-    circle: { t: 'circle', w: 100, h: 100, fill: '#a855f7' }, line: { t: 'line', w: 200, h: 4, fill: '#ffffff', r: 2 }, img: { t: 'img', w: 200, h: 140, r: 10 } };
+    circle: { t: 'circle', w: 100, h: 100, fill: '#a855f7' }, tri: { t: 'tri', w: 120, h: 110, fill: '#f59e0b' }, star: { t: 'star', w: 120, h: 120, fill: '#facc15' }, heart: { t: 'heart', w: 110, h: 100, fill: '#ef4444' }, arrow: { t: 'arrow', w: 160, h: 80, fill: '#22c55e' }, hex: { t: 'hex', w: 120, h: 110, fill: '#3b82f6' }, diamond: { t: 'diamond', w: 110, h: 110, fill: '#ec4899' }, emoji: { t: 'emoji', w: 70, h: 70, txt: '⭐', fs: 48 },
+    head: { t: 'text', w: 320, h: 56, txt: 'Big heading', fs: 36, fw: 800 }, sub: { t: 'text', w: 300, h: 40, txt: 'Subheading', fs: 22, fw: 600 }, body: { t: 'text', w: 280, h: 60, txt: 'Write your text here', fs: 15, fw: 400, al: 'left' }, line: { t: 'line', w: 200, h: 4, fill: '#ffffff', r: 2 }, img: { t: 'img', w: 200, h: 140, r: 10 } };
   const cur = () => cfg.blocks.find((b) => b.id === sel);
   const sn = (v) => Math.round(snap ? Math.round(v / 5) * 5 : v);
   const hex = (c) => { const m = String(c).match(/\d+(\.\d+)?/g); if (!m || m.length < 3) return '#000000'; return '#' + m.slice(0, 3).map((x) => Math.round(+x).toString(16).padStart(2, '0')).join(''); };
@@ -132,13 +164,13 @@ async function editor() {
 
   $('#view').innerHTML = `<div class="ed">
     <div class="edbar">
-      <button data-a="undo">↶ Undo</button><button data-a="redo">↷ Redo</button>
-      <button data-add="text">+ Text</button><button data-add="btn">+ Button</button><button data-add="box">+ Box</button><button data-add="circle">+ Circle</button><button data-add="line">+ Line</button><button data-add="img">+ Image</button>
+      <button data-a="undo">↶ Undo</button><button data-a="redo">↷ Redo</button><button data-a="copy">Copy</button><button data-a="paste">Paste</button>
       <button data-a="pick" id="edpick">⌖ Pick page element</button><button data-a="snap" id="edsnap" class="on">Snap</button>
+      <select id="edz"><option value="1">100%</option><option value="0.75">75%</option><option value="0.5">50%</option><option value="1.25">125%</option></select>
       <select id="edw"><option value="390">Phone</option><option value="768">Tablet</option><option value="1100">Desktop</option></select>
       <button class="go" data-a="save">Publish</button></div>
     <div class="edmain"><div class="edstage"><div class="edframe" id="edframe" style="width:390px"><iframe id="edf" title="Page preview" src="/?edit=1"></iframe></div></div>
-      <div class="edside"><div class="edtabs"><button data-tab="design" class="on">Design</button><button data-tab="page">Page</button><button data-tab="layers">Layers</button></div><div id="edpanel"></div></div></div></div>`;
+      <div class="edside"><div class="edtabs"><button data-tab="elements" class="on">Elements</button><button data-tab="design">Design</button><button data-tab="page">Page</button><button data-tab="layers">Layers</button></div><div id="edpanel"></div></div></div></div>`;
   const F = $('#edf');
   function applyAll() { if (!fw || !fw.tcSite) return; fw.tcSite.apply(cfg); drawSel(); panel(); }
   function redraw() { if (!fw || !fw.tcSite) return; fw.tcSite.render(cfg.blocks); drawSel(); panel(); }
@@ -151,7 +183,7 @@ async function editor() {
       if (picking) { e.preventDefault(); e.stopPropagation(); pickEl(e.target); return; }
       const h = e.target.closest && e.target.closest('[data-h]'), bEl = e.target.closest && e.target.closest('.tcb');
       if (h && cur()) { drag(e, 'resize', h.dataset.h); return; }
-      if (bEl) { sel = +bEl.dataset.id; picked = null; tab = 'design'; drawSel(); panel(); drag(e, 'move'); e.preventDefault(); return; }
+      if (bEl) { sel = +bEl.dataset.id; picked = null; tab = 'design'; drawSel(); panel(); if (!cur().lk) drag(e, 'move'); e.preventDefault(); return; }
       if (sel !== null) { sel = null; drawSel(); panel(); }
     }, true);
     fd.addEventListener('click', (e) => { if (picking) { e.preventDefault(); e.stopPropagation(); } }, true);
@@ -228,17 +260,25 @@ async function editor() {
   const colr = (label, f, v) => `<label class="edl">${label}<input data-f="${f}" type="color" value="${/^#[0-9a-f]{6}$/i.test(v) ? v : '#000000'}" style="height:40px;padding:2px"></label>`;
   function panel() {
     const P = $('#edpanel'); if (!P) return; document.querySelectorAll('.edtabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
+    if (tab === 'elements') { P.innerHTML = elPanel(); return; }
     if (tab === 'page') { P.innerHTML = pagePanel(); return; }
     if (tab === 'layers') { P.innerHTML = layersPanel(); return; }
     const b = cur();
     if (b) {
       P.innerHTML = `<div class="mute">${esc(b.t)} selected. Drag it on the page, pull a corner to resize.</div>
-      ${b.t === 'text' || b.t === 'btn' ? fld('Text', 'txt', b.txt, 'text', 'maxlength="120"') : ''}${b.t === 'btn' ? fld('Link (https:// or /page)', 'link', b.link, 'text') : ''}${b.t === 'img' ? fld('Image address (https://…)', 'src', b.src, 'text') : ''}
+      ${['text', 'btn', 'emoji', 'box', 'circle', 'tri', 'star', 'heart', 'arrow', 'hex', 'diamond'].includes(b.t) ? fld('Text', 'txt', b.txt, 'text', 'maxlength="120"') : ''}${b.t === 'btn' ? fld('Link (https:// or /page)', 'link', b.link, 'text') : ''}${b.t === 'img' ? fld('Image address (https://…)', 'src', b.src, 'text') : ''}
+      <label class="edl">Font<select data-f="ff">${FONTS.map((f) => `<option value="${esc(f[1])}" ${(b.ff || '') === f[1] ? 'selected' : ''}>${f[0]}</option>`).join('')}</select></label>
+      <div class="row" style="margin:6px 0">${[['it', 'I'], ['ul', 'U'], ['up', 'AA'], ['fx', 'Flip'], ['lk', 'Lock']].map(([k, l]) => `<button data-tg="${k}" class="${b[k] ? 'on' : ''}" style="flex:1 1 15%;padding:8px 4px">${l}</button>`).join('')}</div>
       <div class="edg">${fld('Size', 'fs', b.fs)}<label class="edl">Weight<select data-f="fw">${[400, 600, 800].map((w) => `<option ${b.fw == w ? 'selected' : ''}>${w}</option>`).join('')}</select></label>
       <label class="edl">Align<select data-f="al">${['left', 'center', 'right'].map((w) => `<option ${b.al === w ? 'selected' : ''}>${w}</option>`).join('')}</select></label></div>
       <div class="edg">${colr('Text', 'col', b.col)}${colr('Fill', 'fill', b.fill)}${colr('Border', 'bc', b.bc)}</div>
       <div class="edg">${fld('Radius', 'r', b.r)}${fld('Border', 'bw', b.bw)}${fld('Rotate', 'rot', b.rot)}</div>
+      <div class="edg">${fld('Letter gap', 'ls', b.ls)}${fld('Blur glass', 'bl', b.bl)}${fld('Gradient angle', 'ga', b.ga)}</div>
+      <div class="edg">${colr('Gradient 1', 'g1', b.g1)}${colr('Gradient 2', 'g2', b.g2)}</div><div class="row"><button data-a="gradon">Use gradient</button><button data-a="gradoff">No gradient</button></div>
+      <div class="edg"><label class="edl">Shadow<select data-f="sh">${['none', 'soft', 'hard', 'glow'].map((w) => `<option ${b.sh === w ? 'selected' : ''}>${w}</option>`).join('')}</select></label>
+      <label class="edl">Animation<select data-f="an">${['none', 'fade', 'pulse', 'float', 'spin', 'slide'].map((w) => `<option ${b.an === w ? 'selected' : ''}>${w}</option>`).join('')}</select></label></div>
       <label class="edl">Opacity<input data-f="o" type="range" min="0.05" max="1" step="0.05" value="${b.o}"></label>
+      <div class="row" style="margin:6px 0"><button data-al="left">⇤ Left</button><button data-al="center">↔ Centre</button><button data-al="right">⇥ Right</button><button data-al="top">⤒ Top</button></div>
       <div class="edg">${fld('X', 'x', b.x)}${fld('Y', 'y', b.y)}${fld('W', 'w', b.w)}${fld('H', 'h', b.h)}</div>
       <div class="row"><button data-a="fillnone">No fill</button><button data-a="front">Front</button><button data-a="back">Back</button></div>
       <div class="row" style="margin-top:6px"><button data-a="dup">Duplicate</button><button class="bad" data-a="del">Delete</button></div>`;
@@ -255,12 +295,25 @@ async function editor() {
       <button data-a="resetel" style="width:100%">Reset this element</button>`;
     } else P.innerHTML = '<div class="mute">Tap a shape on the page to select it, add one with the buttons above, or press “Pick page element” and tap any part of your page to restyle it.</div>';
   }
+  function elPanel() {
+    const sw = (c) => `<button data-sw="${c}" style="background:${c};width:28px;height:28px;padding:0;border:1px solid #888;border-radius:6px"></button>`;
+    return `<b>Text</b><div class="row" style="margin:6px 0"><button data-add="head">Heading</button><button data-add="sub">Subheading</button><button data-add="body">Body</button></div>
+    <b>Shapes</b><div class="row" style="margin:6px 0">${[['box', '▭ Box'], ['circle', '● Circle'], ['tri', '▲'], ['star', '★'], ['heart', '♥'], ['arrow', '➜'], ['hex', '⬢'], ['diamond', '◆'], ['line', '— Line'], ['btn', 'Button'], ['img', '🖼 Image']].map(([k, l]) => `<button data-add="${k}">${l}</button>`).join('')}</div>
+    <b>Stickers</b><div class="row" style="margin:6px 0">${EMO.map((e) => `<button data-emoji="${e}" style="flex:0 0 13%;font-size:20px;padding:6px 0">${e}</button>`).join('')}</div>
+    <b>Templates</b>${Object.keys(TPL).map((k) => `<button data-tpl="${k}" style="width:100%;margin:3px 0">${k}</button>`).join('')}
+    <b>Colours</b> <select id="swt" style="width:auto;padding:4px"><option value="fill" ${swt === 'fill' ? 'selected' : ''}>apply to fill</option><option value="col" ${swt === 'col' ? 'selected' : ''}>apply to text</option><option value="bc" ${swt === 'bc' ? 'selected' : ''}>apply to border</option></select>
+    <div class="row" style="margin:6px 0;gap:5px">${PAL.map(sw).join('')}</div>
+    <b>Gradients</b><div class="row" style="margin:6px 0;gap:5px">${GRAD.map(([a, c]) => `<button data-gr="${a}|${c}" style="background:linear-gradient(135deg,${a},${c});width:46px;height:28px;padding:0;border:1px solid #888;border-radius:6px"></button>`).join('')}</div>`;
+  }
   function pagePanel() {
     const v = cfg.vars || {}, c = (k, d) => `<label class="edl">${k}<input data-v="${k}" type="color" value="${esc(v[k] || d)}" style="height:40px;padding:2px"></label>`;
     return `<b>Layout</b><div class="row" id="edlay" style="margin:6px 0">${LAY.map((n, i) => `<button data-l="${i + 1}" class="${(cfg.layout || 1) === i + 1 ? 'on' : ''}" style="flex:1 1 44%">${i + 1}. ${n}</button>`).join('')}</div>
     <label class="edl">Page title<input data-p="title" type="text" value="${esc(cfg.title)}" placeholder="Trade coin"></label>
     <b>Colours</b><div class="edg">${c('accent', '#2b6aee')}${c('buy', '#2b6aee')}${c('sell', '#ea3b44')}${c('bg', '#18171a')}</div>
-    <b>Hide sections</b><div class="row">${['quotes', 'charts', 'strategies', 'glossary'].map((n) => `<label style="flex:1 1 40%"><input type="checkbox" data-hide="${n}" style="width:auto" ${(cfg.hideTabs || []).includes(n) ? 'checked' : ''}> ${n}</label>`).join('')}</div>`;
+    <b>App text</b><label class="edl">Font for the whole app<select data-p="font">${FONTS.map((f) => `<option value="${esc(f[1])}" ${(cfg.font || '') === f[1] ? 'selected' : ''}>${f[0]}</option>`).join('')}</select></label>
+    <label class="edl">Base text size (12 to 22, 0 = default)<input data-p="fsb" type="number" value="${cfg.fsb || 0}"></label>
+    <b>Page background</b><div class="row" style="margin:6px 0;gap:5px">${GRAD.map(([a, c]) => `<button data-bg="${a}|${c}" style="background:linear-gradient(135deg,${a},${c});width:46px;height:28px;padding:0;border:1px solid #888;border-radius:6px"></button>`).join('')}<button data-bg="">Default</button></div>
+    <b>Show or hide parts of the app</b><div class="row">${['home', 'trade', 'quotes', 'charts', 'strategies', 'glossary'].map((n) => `<label style="flex:1 1 40%"><input type="checkbox" data-hide="${n}" style="width:auto" ${(cfg.hideTabs || []).includes(n) ? 'checked' : ''}> ${n}</label>`).join('')}</div>`;
   }
   function layersPanel() {
     const arr = cfg.blocks.slice().sort((a, b) => b.z - a.z); if (!arr.length) return '<div class="mute">No shapes yet. Add one with the buttons above.</div>';
@@ -272,6 +325,13 @@ async function editor() {
   root.addEventListener('click', async (e) => {
     const t = e.target.closest('button'); if (!t) return;
     if (t.dataset.add) return addBlock(t.dataset.add);
+    if (t.dataset.emoji) { addBlock('emoji'); const b = cur(); if (b) { b.txt = t.dataset.emoji; redraw(); } return; }
+    if (t.dataset.tpl) { push(); const sc = fw ? fw.scrollY : 0, z0 = cfg.blocks.length; TPL[t.dataset.tpl].forEach((d, i) => cfg.blocks.push(Object.assign({}, BASE, d, { id: nextId++, y: Math.round(sc + 90 + d.y), z: z0 + i + 1 }))); sel = null; redraw(); return; }
+    if (t.dataset.sw) { const b = cur(); if (!b) { say('Select a shape first, then tap a colour.'); return; } push(); const f = $('#swt') ? $('#swt').value : 'fill'; swt = f; b[f] = t.dataset.sw; if (f === 'fill') { b.g1 = ''; b.g2 = ''; } redraw(); return; }
+    if (t.dataset.gr) { const b = cur(); if (!b) { say('Select a shape first, then tap a gradient.'); return; } push(); [b.g1, b.g2] = t.dataset.gr.split('|'); redraw(); return; }
+    if (t.dataset.tg) { const b = cur(); if (!b) return; push(); b[t.dataset.tg] = !b[t.dataset.tg]; redraw(); return; }
+    if (t.dataset.al) { const b = cur(); if (!b) return; push(); const d = t.dataset.al; if (d === 'left') b.x = 0; else if (d === 'right') b.x = 520 - b.w; else if (d === 'center') b.x = Math.round(260 - b.w / 2); else b.y = 0; redraw(); return; }
+    if (t.dataset.bg !== undefined) { push(); const v = t.dataset.bg; setProp('body', 'background', v ? 'linear-gradient(135deg,' + v.split('|').join(',') + ') fixed' : ''); applyAll(); return; }
     if (t.dataset.tab) { tab = t.dataset.tab; return panel(); }
     if (t.dataset.l) { push(); cfg.layout = +t.dataset.l; applyAll(); return; }
     if (t.dataset.o) { return order(+t.dataset.o, +t.dataset.d); }
@@ -281,6 +341,10 @@ async function editor() {
     else if (a === 'front') { const b = cur(); if (b) { push(); b.z = Math.max(1, ...cfg.blocks.map((x) => x.z)) + 1; redraw(); } }
     else if (a === 'back') { const b = cur(); if (b) { push(); b.z = 0; redraw(); } }
     else if (a === 'fillnone') { const b = cur(); if (b) { push(); b.fill = 'transparent'; redraw(); } }
+    else if (a === 'gradon') { const b = cur(); if (b) { push(); if (!b.g1) b.g1 = '#6d28d9'; if (!b.g2) b.g2 = '#2563eb'; redraw(); } }
+    else if (a === 'gradoff') { const b = cur(); if (b) { push(); b.g1 = ''; b.g2 = ''; redraw(); } }
+    else if (a === 'copy') { const b = cur(); if (b) { clip = JSON.stringify(b); say('Copied.', true); } }
+    else if (a === 'paste') { if (clip) { push(); const c = Object.assign(JSON.parse(clip), { id: nextId++, x: JSON.parse(clip).x + 20, y: JSON.parse(clip).y + 20, z: cfg.blocks.length + 1 }); cfg.blocks.push(c); sel = c.id; redraw(); } }
     else if (a === 'snap') { snap = !snap; t.classList.toggle('on', snap); }
     else if (a === 'pick') { picking = !picking; t.classList.toggle('on', picking); if (!picking && hov) hov.style.outline = ''; if (picking) say('Tap the part of the page you want to change.', true); }
     else if (a === 'resetel' && picked) { push(); cfg.styles = cfg.styles.filter((r) => r.sel !== picked.sel); cfg.texts = cfg.texts.filter((r) => r.sel !== picked.sel); say('Reset. Publish and reload the page to see the original.', true); applyAll(); }
@@ -290,6 +354,7 @@ async function editor() {
     }
   });
   root.addEventListener('click', (e) => { const r = e.target.closest('[data-sel]'); if (r && !e.target.closest('button')) { sel = +r.dataset.sel; picked = null; tab = 'design'; drawSel(); panel(); } });
+  $('#edz').onchange = (e) => { zoom = +e.target.value; $('#edframe').style.zoom = zoom; };
   $('#edw').onchange = (e) => { W = +e.target.value; $('#edframe').style.width = W + 'px'; };
   root.addEventListener('input', (e) => {
     const i = e.target, b = cur();
@@ -303,7 +368,7 @@ async function editor() {
       applyAllKeep();
     }
     else if (i.dataset.v) { push('v' + i.dataset.v); cfg.vars[i.dataset.v] = i.value; fw.tcSite.apply(cfg); drawSel(); }
-    else if (i.dataset.p) { push('t'); cfg.title = i.value; fw.tcSite.apply(cfg); drawSel(); }
+    else if (i.dataset.p) { push('t'); const pk = i.dataset.p; cfg[pk] = pk === 'fsb' ? Number(i.value) || 0 : i.value; fw.tcSite.apply(cfg); drawSel(); }
     else if (i.dataset.hide) { push(); const s = new Set(cfg.hideTabs || []); i.checked ? s.add(i.dataset.hide) : s.delete(i.dataset.hide); cfg.hideTabs = [...s]; fw.tcSite.apply(cfg); drawSel(); }
   });
   function applyAllKeep() { if (!fw || !fw.tcSite) return; fw.tcSite.apply(cfg); drawSel(); }  // keeps the side panel as it is while typing
@@ -314,8 +379,10 @@ async function editor() {
     if (mod && k === 'z') { e.preventDefault(); e.shiftKey ? doRedo() : doUndo(); }
     else if (mod && k === 'y') { e.preventDefault(); doRedo(); }
     else if (mod && k === 'd') { e.preventDefault(); dup(); }
+    else if (mod && k === 'c') { const b = cur(); if (b) clip = JSON.stringify(b); }
+    else if (mod && k === 'v') { if (clip) { e.preventDefault(); const o = JSON.parse(clip); push(); const c = Object.assign(o, { id: nextId++, x: o.x + 20, y: o.y + 20, z: cfg.blocks.length + 1 }); cfg.blocks.push(c); sel = c.id; redraw(); } }
     else if ((k === 'delete' || k === 'backspace') && cur()) { e.preventDefault(); remove(); }
-    else if (k.startsWith('arrow') && cur()) { e.preventDefault(); const b = cur(), s = e.shiftKey ? 10 : 1; push('nudge'); if (k === 'arrowleft') b.x -= s; if (k === 'arrowright') b.x += s; if (k === 'arrowup') b.y = Math.max(0, b.y - s); if (k === 'arrowdown') b.y += s; place(b); }
+    else if (k.startsWith('arrow') && cur() && !cur().lk) { e.preventDefault(); const b = cur(), s = e.shiftKey ? 10 : 1; push('nudge'); if (k === 'arrowleft') b.x -= s; if (k === 'arrowright') b.x += s; if (k === 'arrowup') b.y = Math.max(0, b.y - s); if (k === 'arrowdown') b.y += s; place(b); }
   };
   document.addEventListener('keydown', window.__edKey);
   panel();
@@ -367,11 +434,46 @@ async function start() {
 function show(v) {
   if (v !== 'market') clearInterval(admTimer);
   $('#nav').classList.remove('open');
-  document.querySelectorAll('#nav button[data-v]').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
+  document.querySelectorAll('#nav button[data-v],#tabbar button[data-v]').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
+  const nb = document.querySelector('#nav button[data-v="' + v + '"] span'); if (nb && $('#ptitle')) $('#ptitle').textContent = nb.textContent;
   say('');
-  ({ summary, users, agent, transfer, treasury, market, txs, log, site, deposits, editor }[v])().catch((e) => say(e.message));
+  ({ summary, users, agent, transfer, treasury, market, txs, log, site, deposits, editor, multiplier }[v])().catch((e) => say(e.message));
 }
 
+
+/* Multiplier sequence: 3 values per second while a trade is open. Players see the same list. Admin only, and only when no trade is open. */
+async function multiplier() {
+  const j = await api('/admin/sequence'); let seq = j.seq.slice(); const MAXM = j.max;
+  const f2 = (v) => Math.round(Math.min(MAXM, Math.max(0.1, v)) * 100) / 100;
+  const draw = () => {
+    const W = 600, H = 220, P = 28, mx = Math.max(...seq, 1), n = seq.length;
+    const pts = seq.map((v, i) => (P + i * (W - 2 * P) / Math.max(1, n - 1)).toFixed(1) + ',' + (H - P - (v / mx) * (H - 2 * P)).toFixed(1)).join(' ');
+    $('#mchart').innerHTML = `<rect x="0" y="0" width="${W}" height="${H}" fill="#f4f5fa" rx="12"/><polyline fill="none" stroke="#2f54e0" stroke-width="2.5" stroke-linejoin="round" points="${pts}"/><text x="10" y="18" font-size="12" fill="#6a6f93">highest ×${mx.toFixed(2)}</text><text x="${W - 80}" y="${H - 8}" font-size="12" fill="#6a6f93">${(n / 3).toFixed(1)} s</text>`;
+    $('#mtxt').value = seq.map((v) => v.toFixed(2)).join(', ');
+    $('#mstat').textContent = n + ' values · ' + (n / 3).toFixed(1) + ' seconds · lowest ×' + Math.min(...seq).toFixed(2) + ' · highest ×' + Math.max(...seq).toFixed(2);
+  };
+  $('#view').innerHTML = `<div class="card"><div class="mute">The multiplier steps up or down three times a second while a trade is open, and a winning trade pays stake × the multiplier at that moment. Players see this same sequence. Allowed range ×0.1 to ×${MAXM}. ${j.open ? '<b class="err">' + j.open + ' trade(s) are open now: you can only save when they close.</b>' : ''}</div>
+    <div class="card"><svg id="mchart" viewBox="0 0 600 220" style="width:100%;height:auto"></svg><div class="mute" id="mstat"></div></div>
+    <div class="card"><b>Build a new sequence</b>
+      <div class="row"><input id="m1" type="number" step="0.01" value="1.2" placeholder="Start ×"><input id="m2" type="number" step="0.01" value="5" placeholder="End ×"><input id="m3" type="number" value="22" placeholder="Seconds"><input id="m4" type="number" value="4" placeholder="Wobble %"></div>
+      <div class="row"><select id="m5"><option value="rise">Straight rise</option><option value="ease">Smooth rise</option><option value="steps">Steps</option><option value="waves">Waves</option></select><button id="mgen" class="go">Generate</button></div>
+      <div class="row" style="margin-top:8px"><button id="msmooth">Smooth</button><button id="mrev">Reverse</button><input id="mscale" type="number" step="0.05" value="1.1" style="max-width:90px"><button id="mscbtn">Scale ×</button><button id="mload">Load current</button></div></div>
+    <div class="card"><b>Values (comma separated, you can type your own)</b><textarea id="mtxt" rows="6" style="width:100%;padding:10px;margin-top:6px"></textarea><button id="msave" class="go" style="width:100%;margin-top:8px">Save sequence</button></div>`;
+  const rd = () => { const a = $('#mtxt').value.split(/[\s,;]+/).filter(Boolean).map(Number); if (a.length && a.every(Number.isFinite)) seq = a.map(f2); };
+  $('#mgen').onclick = () => {
+    const a = +$('#m1').value, b = +$('#m2').value, sec = Math.max(3, +$('#m3').value || 20), w = +$('#m4').value || 0, k = $('#m5').value, n = Math.round(sec * 3); seq = [];
+    for (let i = 0; i < n; i++) { const t = i / (n - 1); let v = k === 'ease' ? a + (b - a) * t * t * (3 - 2 * t) : k === 'steps' ? a + (b - a) * Math.floor(t * 8) / 7 : k === 'waves' ? a + (b - a) * t + Math.sin(t * Math.PI * 6) * Math.abs(b - a) * 0.12 : a + (b - a) * t; seq.push(f2(v * (1 + (Math.random() - 0.5) * 2 * w / 100))); }
+    draw(); };
+  $('#msmooth').onclick = () => { rd(); seq = seq.map((v, i) => f2(((seq[i - 1] ?? v) + v + (seq[i + 1] ?? v)) / 3)); draw(); };
+  $('#mrev').onclick = () => { rd(); seq.reverse(); draw(); };
+  $('#mscbtn').onclick = () => { rd(); const m = +$('#mscale').value || 1; seq = seq.map((v) => f2(v * m)); draw(); };
+  $('#mload').onclick = () => { seq = j.seq.slice(); draw(); };
+  $('#msave').onclick = async () => {
+    rd(); if (seq.length < 9) return say('Give at least 9 values (3 seconds).');
+    try { const r = await api('/admin/sequence', { method: 'POST', body: JSON.stringify({ seq }) }); j.seq = r.seq.slice(); say('Saved. Players now see the new multiplier sequence.', true); draw(); } catch (e) { say(e.message); }
+  };
+  draw();
+}
 
 /* Site editor: layout (1-10), brand title, colours, text edits, hidden tabs, custom CSS. Saved to the server and applied to the public page. */
 const LAYOUTS=['Classic','Wide pro','Compact','Centered app','Sidebar','Gold luxe','Neon','Light clean','Rounded cards','Terminal'];
@@ -402,7 +504,21 @@ async function site() {
 async function summary() {
   const s = await api('/admin/summary');
   const warn = (s.on_render && !s.persistent) ? `<div class="card" style="border-color:var(--red)"><b style="color:#ff8a85">Your data is NOT saved permanently</b><div class="mute">The database is on a temporary disk, so balances, users and the Treasury are erased on every deploy or restart. In Render add a Disk mounted at /var/data and set DB_PATH=/var/data/wallet.db.</div></div>` : '';
-  $('#view').innerHTML = warn + `
+  let sys = '';
+  try {
+    const y = await api('/admin/system'), bad = [];
+    if (!y.persistent) bad.push('Data is on a TEMPORARY disk: accounts will be erased on restart.');
+    if (y.disk && y.disk.free_mb < 100) bad.push('Storage is almost full (' + y.disk.free_mb + ' MB free).');
+    if (y.rss_mb > 400) bad.push('Memory is high (' + y.rss_mb + ' MB).');
+    if (y.cpu_pct > 80) bad.push('CPU is busy (' + y.cpu_pct + '%).');
+    const ok = (v) => v ? '✅' : '⚠️';
+    sys = `<div class="card" style="${bad.length ? 'border-color:#ef4444 !important' : ''}"><b>System health ${bad.length ? '⚠️' : '✅'}</b>${bad.map((x) => `<div class="err">${esc(x)}</div>`).join('')}
+      <div class="mute" style="margin-top:6px">${ok(y.persistent)} Permanent storage: ${y.persistent ? 'yes' : 'NO'} (${esc(y.db_path)})<br>
+      Database ${y.db_mb} MB · ${y.disk ? y.disk.free_mb + ' MB free of ' + y.disk.total_mb + ' MB' : 'disk size unknown'}<br>
+      Memory ${y.rss_mb} MB · CPU ${y.cpu_pct}% · running ${y.uptime_h} h · ${y.users} accounts<br>
+      Automatic backups: ${y.backups} kept${y.last_backup ? ' (latest ' + esc(y.last_backup.slice(7, 26).replace('T', ' ')) + ')' : ''}</div></div>`;
+  } catch (e) {}
+  $('#view').innerHTML = warn + sys + `
     <div class="card"><div class="mute">Total in client wallets (Treasury not included)</div><div class="big">${usd(s.total_balance)}</div></div>
     <div class="row"><div class="card"><div class="mute">Users</div><div class="big">${esc(s.users)}</div></div>
     <div class="card"><div class="mute">Pending</div><div class="big">${esc(s.pending)}</div></div></div>
