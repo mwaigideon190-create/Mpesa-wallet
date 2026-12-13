@@ -30,10 +30,39 @@ const fs = require('fs');
 const path = require('path');
 const DB_FILE = E.DB_PATH || (fs.existsSync('/var/data') ? '/var/data/wallet.db' : 'wallet.db');
 if (E.RENDER && !DB_FILE.startsWith('/var/data')) console.warn('WARNING: database is not on a persistent disk. All data is lost on restart or deploy.');
+process.env.DB_PATH = process.env.DB_PATH || path.resolve(DB_FILE); // site.json and multiplier.json are kept beside the database
+// Free hosting wipes the disk: bring the data back from the encrypted cloud backup BEFORE the database is opened. If that fails we stop, so an empty database can never overwrite the backup.
+let RB = null;
+try { RB = require('./remote-backup'); if (RB.enabled()) require('child_process').execFileSync(process.execPath, [path.join(__dirname, 'restore.js')], { stdio: 'inherit', env: process.env }); }
+catch (e) { if (e && e.code === 'MODULE_NOT_FOUND') { console.warn('remote-backup.js is missing from the deploy: cloud backup is OFF'); RB = null; } else { console.error('Cloud restore failed, refusing to start so your saved data is not overwritten.'); process.exit(1); } }
 const db = new Database(DB_FILE);
 db.pragma('journal_mode = WAL');
 db.pragma('synchronous = NORMAL');
 db.pragma('busy_timeout = 5000');
+// ---- cloud backup: every 2 minutes (only if something changed) and once more when the server is told to stop (free servers stop after 15 minutes without visitors) ----
+const RBS = { on: !!(RB && RB.enabled()), last_ok: 0, last_err: '' }; let rbBusy = false, rbSig = '';
+async function remotePush(force) {
+  if (!RBS.on || rbBusy) return; const dir = path.dirname(path.resolve(DB_FILE));
+  const extra = ['site.json', 'multiplier.json'].filter((n) => fs.existsSync(path.join(dir, n)));
+  const sig = db.prepare('SELECT total_changes() c').get().c + '|' + extra.map((n) => fs.statSync(path.join(dir, n)).mtimeMs).join(',');
+  if (!force && sig === rbSig) return; rbBusy = true;
+  try {
+    const tmp = path.join(require('os').tmpdir(), 'tc-snap-' + Date.now() + '.db'); await db.backup(tmp);
+    const files = { 'wallet.db': fs.readFileSync(tmp).toString('base64') }; fs.unlink(tmp, () => {});
+    for (const n of extra) files[n] = fs.readFileSync(path.join(dir, n)).toString('base64');
+    await RB.upload(RB.encrypt(Buffer.from(JSON.stringify({ at: Date.now(), files })))); rbSig = sig; RBS.last_ok = Date.now(); RBS.last_err = '';
+  } catch (e) { RBS.last_err = e.message; console.error('cloud backup:', e.message); }
+  rbBusy = false;
+}
+if (RBS.on) {
+  setTimeout(() => remotePush(true), 20000); setInterval(() => remotePush(false), 120000);
+  let stopping = false;
+  for (const sg of ['SIGTERM', 'SIGINT']) process.on(sg, async () => {
+    if (stopping) return; stopping = true; console.log(sg + ': saving a last cloud backup'); const end = Date.now() + 20000;
+    while (rbBusy && Date.now() < end) await new Promise((r) => setTimeout(r, 200));
+    await remotePush(true); process.exit(0);
+  });
+}
 db.exec(`
 CREATE TABLE IF NOT EXISTS users(
   id INTEGER PRIMARY KEY, email TEXT UNIQUE NOT NULL, phone TEXT UNIQUE NOT NULL, pass_hash TEXT NOT NULL,
@@ -419,7 +448,7 @@ const audit = (adminId, action, targetId, detail) =>
 
 app.get('/admin/summary', auth, adminOnly, wrap(async (req, res) => {
   const s = db.prepare("SELECT COUNT(*) AS users, COALESCE(SUM(balance),0) AS total_balance FROM users WHERE role NOT IN ('treasury','house')").get();
-  s.persistent = DB_FILE.startsWith('/var/data') || E.DB_PERSISTENT === '1'; s.on_render = !!E.RENDER; s.treasury = treasuryBal(); s.win_chance_pct = Math.round(winChance() * 100); s.target = G.target;
+  s.persistent = DB_FILE.startsWith('/var/data') || E.DB_PERSISTENT === '1' || RBS.on; s.on_render = !!E.RENDER; s.treasury = treasuryBal(); s.win_chance_pct = Math.round(winChance() * 100); s.target = G.target;
   const t = db.prepare(`SELECT
     COALESCE(SUM(CASE WHEN status='pending' THEN 1 ELSE 0 END),0) AS pending,
     COALESCE(SUM(CASE WHEN status='success' AND date(created_at)=date('now') AND kind IN ('topup','agent_in') THEN amount END),0) AS in_today,
@@ -1016,7 +1045,7 @@ app.get('/admin/system', auth, adminOnly, wrap(async (req, res) => {
   const mem = process.memoryUsage(), size = (() => { try { return fs.statSync(DB_FILE).size; } catch (e) { return 0; } })();
   res.json({ db_path: DB_FILE, persistent: DB_FILE.startsWith('/var/data') || E.DB_PERSISTENT === '1', on_render: !!E.RENDER, db_mb: +(size / 1048576).toFixed(2), disk,
     users: db.prepare('SELECT COUNT(*) c FROM users').get().c, uptime_h: +(process.uptime() / 3600).toFixed(1), rss_mb: Math.round(mem.rss / 1048576), heap_mb: Math.round(mem.heapUsed / 1048576),
-    cpu_pct: cpuPct, backups: backups.length, last_backup: backups[0] || null, node: process.version });
+    cpu_pct: cpuPct, remote: { on: RBS.on, last_ok: RBS.last_ok, last_err: RBS.last_err }, backups: backups.length, last_backup: backups[0] || null, node: process.version });
 }));
 
 // Treasury (admin): shows the house account and lets the admin move money to clients.
