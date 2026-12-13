@@ -1,7 +1,7 @@
 // Tradecoin service worker: lets Chrome install the app and shows the last page when offline.
 // It never touches the API (wallet, login, trades, admin): only page loads and static files.
-const CACHE = 'tradecoin-v3';
-const SHELL = ['/', '/index.html', '/admin.html', '/layouts.css', '/site.js', '/admin-editor.js', '/admin-logo.png', '/manifest.webmanifest', '/admin.webmanifest', '/icon-192.png', '/icon-512.png', '/admin-icon-192.png', '/admin-icon-512.png'];
+const CACHE = 'tradecoin-v4';
+const SHELL = ['/', '/index.html', '/admin.html', '/layouts.css', '/admin-logo.png', '/manifest.webmanifest', '/admin.webmanifest', '/icon-192.png', '/icon-512.png', '/admin-icon-192.png', '/admin-icon-512.png'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => Promise.all(SHELL.map((u) => c.add(u).catch(() => {})))).then(() => self.skipWaiting()));
 });
