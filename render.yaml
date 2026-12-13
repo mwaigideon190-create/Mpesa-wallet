@@ -3,15 +3,15 @@ services:
     name: tradecoin
     runtime: docker
     dockerfilePath: ./Dockerfile
-    plan: starter            # persistent disks are not available on the free plan
+    plan: free               # free plan: data is protected by the encrypted cloud backup instead of a disk
     healthCheckPath: /health
-    disk:
-      name: wallet-data
-      mountPath: /var/data
-      sizeGB: 1
     envVars:
-      - key: DB_PATH
-        value: /var/data/wallet.db
+      - key: BACKUP_GH_REPO
+        sync: false          # your PRIVATE backup repo, like  yourname/tradecoin-backup
+      - key: BACKUP_GH_TOKEN
+        sync: false          # GitHub token with Contents read+write on that one repo
+      - key: BACKUP_KEY
+        sync: false          # a long secret phrase: keep a copy, without it the backup cannot be opened
       - key: JWT_SECRET
         generateValue: true
       - key: CALLBACK_SECRET
