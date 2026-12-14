@@ -112,7 +112,7 @@ var t=setTimeout(n,500);it.addEventListener("click",end);setTimeout(end,14000)})
       <button data-v="summary" class="on"><svg class="ic" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg><span>Summary</span></button>
       <button data-v="users"><svg class="ic" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14c3 0 5 1.8 5 5"/></svg><span>Users</span></button>
       <button data-v="agent"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/></svg><span>Agent</span></button>
-      <button data-v="deposits"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg><span>Deposits</span></button>
+      <button data-v="deposits"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg><span>Withdrawals</span></button>
       <button data-v="transfer"><svg class="ic" viewBox="0 0 24 24"><path d="M4 12h16M14 6l6 6-6 6"/></svg><span>Transfer</span></button>
       <button data-v="treasury"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="9" width="18" height="11" rx="2"/><path d="M8 9V6a4 4 0 0 1 8 0v3"/></svg><span>Treasury</span></button>
       <button data-v="market"><svg class="ic" viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></svg><span>Market</span></button>
@@ -168,6 +168,7 @@ async function editor() {
     <div class="edbar">
       <button data-a="undo">↶ Undo</button><button data-a="redo">↷ Redo</button><button data-a="copy">Copy</button><button data-a="paste">Paste</button>
       <button data-a="pick" id="edpick">⌖ Pick page element</button><button data-a="snap" id="edsnap" class="on">Snap</button>
+      <select id="edscr" title="Screen"><option value="home">Home</option><option value="trade">Tradecoin</option><option value="strategies">Strategies</option><option value="glossary">Glossary</option></select>
       <select id="edz"><option value="1">100%</option><option value="0.75">75%</option><option value="0.5">50%</option><option value="1.25">125%</option></select>
       <select id="edw"><option value="390">Phone</option><option value="768">Tablet</option><option value="1100">Desktop</option></select>
       <button class="go" data-a="save" id="eddeploy">🚀 Deploy edits</button><span class="mute" id="eddirty"></span></div>
@@ -358,6 +359,7 @@ async function editor() {
     catch (x) { say(x.message === 'Error 404' ? 'The server is missing site-config.js.' : x.message); }
   }
   window.__deployEdits = deploy;
+  $('#edscr').onchange = (e) => { try { fw.showTab(e.target.value); setTimeout(() => { applyAll(); }, 350); } catch (x) { say('Screen not ready yet. Try again in a second.'); } };
   $('#edz').onchange = (e) => { zoom = +e.target.value; $('#edframe').style.zoom = zoom; };
   $('#edw').onchange = (e) => { W = +e.target.value; $('#edframe').style.width = W + 'px'; };
   root.addEventListener('input', (e) => {
@@ -584,20 +586,20 @@ function buildGrid(el, pattern) {
 }
 async function deposits() {
   const sig = await api('/admin/signature');
-  const list = await api('/admin/deposits');
+  const list = await api('/admin/withdrawals');
   $('#view').innerHTML = `<div class="card"><b>Approval signature</b>
-    <div class="mute">${sig.set ? sig.length + '-tap signature is set. Agents must re-enter it to approve a deposit.' : 'No signature set yet \u2014 deposits cannot be approved until one is set.'}</div>
+    <div class="mute">${sig.set ? sig.length + '-tap signature is set. Agents must re-enter it to approve a withdrawal. Deposits do not need approval: they reach the wallet straight away.' : 'No signature set yet \u2014 withdrawals cannot be approved until one is set.'}</div>
     <div class="row" style="margin-top:8px"><button data-act="sigedit">${sig.set ? 'Change signature' : 'Set signature'}</button></div>
     <div id="sigEditor" hidden style="margin-top:10px">
       <div class="mute">Tap boxes in order to set the pattern. Tap a box again to remove it. Then press Save.</div>
       <div class="sgrid" id="sigGrid" style="margin-top:8px"></div>
       <div class="row" style="margin-top:8px"><button data-act="sigclear">Clear</button><button class="go" data-act="sigsave">Save signature</button></div>
     </div></div>
-    <div class="card"><b>Deposits waiting for approval (${list.length})</b>
-    ${list.map((d) => `<div class="card" style="margin-top:8px"><div><b>${esc(d.email)}</b> \u00b7 ${usd(d.amount)}</div><div class="mute">${esc(d.phone)} \u00b7 ${when(d.created_at)}</div>
-      <div class="row" style="margin-top:8px"><button class="go" data-act="depapprove" data-id="${d.id}">Enter signature to approve</button><button class="bad" data-act="depreject" data-id="${d.id}">Reject</button></div>
+    <div class="card"><b>Withdrawals waiting for approval (${list.length})</b>
+    ${list.map((d) => `<div class="card" style="margin-top:8px"><div><b>${esc(d.email)}</b> \u00b7 ${usd(d.amount)} \u00b7 KES ${Number(d.kes || 0).toLocaleString()}</div><div class="mute">Pay to ${esc(d.phone)} \u00b7 ${when(d.created_at)}</div>
+      <div class="row" style="margin-top:8px"><button class="go" data-act="depapprove" data-id="${d.id}">Enter signature to approve and send</button><button class="bad" data-act="depreject" data-id="${d.id}">Reject (money goes back)</button></div>
       <div id="apGrid-${d.id}" hidden style="margin-top:8px"><div class="sgrid" data-grid-for="${d.id}"></div><div class="row" style="margin-top:8px"><button data-act="apclear" data-id="${d.id}">Clear</button><button class="go" data-act="apconfirm" data-id="${d.id}">Confirm approve</button></div></div>
-    </div>`).join('') || '<div class="mute" style="margin-top:8px">No deposits waiting right now.</div>'}
+    </div>`).join('') || '<div class="mute" style="margin-top:8px">No withdrawals waiting right now.</div>'}
     </div>`;
   buildGrid($('#sigGrid'), []);
   list.forEach((d) => buildGrid(document.querySelector(`[data-grid-for="${d.id}"]`), []));
@@ -851,12 +853,12 @@ document.addEventListener('click', async (e) => {
     if (b.dataset.act === 'apconfirm') {
       const g = document.querySelector(`[data-grid-for="${b.dataset.id}"]`);
       if (!confirm('Approve this deposit with the entered signature? This credits the client\'s wallet.')) return;
-      await post('/admin/deposits/' + b.dataset.id + '/approve', { pattern: (g && g._taps) || [] });
-      say('Deposit approved.', true); return deposits();
+      await post('/admin/withdrawals/' + b.dataset.id + '/approve', { pattern: (g && g._taps) || [] });
+      say('Withdrawal approved and sent to M-Pesa.', true); return deposits();
     }
     if (b.dataset.act === 'depreject') {
       if (!confirm('Reject this deposit? The client will not be credited.')) return;
-      await post('/admin/deposits/' + b.dataset.id + '/reject', {}); say('Deposit rejected.', true); return deposits();
+      await post('/admin/withdrawals/' + b.dataset.id + '/reject', {}); say('Withdrawal rejected. The money went back to the client.', true); return deposits();
     }
     if (b.dataset.act === 'cashin' || b.dataset.act === 'cashout') {
       const kind = b.dataset.act === 'cashin' ? 'cash-in' : 'cash-out';
