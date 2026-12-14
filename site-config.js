@@ -3,14 +3,14 @@
 // Stores the settings in site.json next to the database file. Only admin tokens can change them.
 const fs = require('fs'), path = require('path'), jwt = require('jsonwebtoken');
 const FILE = path.join(path.dirname(process.env.DB_PATH || path.join(__dirname, 'wallet.db')), 'site.json');
-module.exports = (app) => {
+module.exports = (app, guard) => { // guard = [auth, adminOnly] from server.js
   const read = () => { try { return JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch (e) { return { layout: 1 }; } };
   app.get('/site/config', (req, res) => { res.set('Cache-Control', 'no-store'); res.json(read()); });
   const save = (req, res) => {
-    try {
-      const p = jwt.verify((req.headers.authorization || '').replace(/^Bearer /, ''), process.env.JWT_SECRET);
-      if (p.role !== 'admin') return res.status(403).json({ error: 'Admin only' });
-    } catch (e) { return res.status(401).json({ error: 'Please log in again' }); }
+    if (!guard) { // legacy fallback (no guard given): look at the token itself
+      try { const p = jwt.verify((req.headers.authorization || '').replace(/^Bearer /, ''), process.env.JWT_SECRET); if (p.role !== 'admin') return res.status(403).json({ error: 'Admin only' }); }
+      catch (e) { return res.status(401).json({ error: 'Please log in again' }); }
+    }
     const num = (v, lo, hi, d) => { v = Number(v); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; }, colr = (v, d) => (/^#[0-9a-f]{6}$/i.test(v) || v === 'transparent') ? v : d;
     const b = req.body || {}, l = parseInt(b.layout, 10), vars = {};
     for (const k in (b.vars || {})) if (/^[a-z-]{1,20}$/.test(k) && /^#[0-9a-f]{6}$/i.test(b.vars[k])) vars[k] = b.vars[k];
@@ -25,6 +25,6 @@ module.exports = (app) => {
     c.rev = Date.now(); // lets every open page notice the new version
     fs.writeFileSync(FILE, JSON.stringify(c)); res.json(c);
   };
-  app.put('/admin/site', require('express').json({ limit: '100kb' }), save);
-  app.post('/admin/site', require('express').json({ limit: '100kb' }), save);
+  app.put('/admin/site', ...(guard || []), save);
+  app.post('/admin/site', ...(guard || []), save);
 };
