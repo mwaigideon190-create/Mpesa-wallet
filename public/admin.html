@@ -120,6 +120,7 @@ var t=setTimeout(n,500);it.addEventListener("click",end);setTimeout(end,14000)})
       <button data-v="txs"><svg class="ic" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></svg><span>Transactions</span></button>
       <button data-v="log"><svg class="ic" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7"/></svg><span>Log</span></button>
       <button data-v="editor"><svg class="ic" viewBox="0 0 24 24"><path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/></svg><span>Editor</span></button>
+      <button data-v="deploy"><svg class="ic" viewBox="0 0 24 24"><path d="M5 19c1-4 3-6 6-7M12 12c3-6 6-8 9-9-1 3-3 6-9 9z"/><path d="M9 15l-3 1 1-3"/></svg><span>Deploy edits</span></button>
       <button data-v="site"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></svg><span>Site settings</span></button>
       <button id="logout"><svg class="ic" viewBox="0 0 24 24"><path d="M9 4H5v16h4M16 8l4 4-4 4M20 12H9"/></svg><span>Log out</span></button>
     </nav>
@@ -136,7 +137,7 @@ async function editor() {
   if (window.__edKey) document.removeEventListener('keydown', window.__edKey);
   const C = await fetch('/site/config', { cache: 'no-store' }).then((r) => r.json()).catch(() => ({}));
   const norm = (c) => Object.assign({ layout: 1, title: '', vars: {}, css: '', texts: [], styles: [], blocks: [], hideTabs: [] }, c || {});
-  let cfg = norm(C), sel = null, picked = null, tab = 'elements', clip = null, swt = 'fill', zoom = 1, undo = [], redo = [], snap = true, picking = false, W = 390, lastKey = '', lastT = 0, fw, fd, hov;
+  let dirty = false, cfg = norm(C), sel = null, picked = null, tab = 'elements', clip = null, swt = 'fill', zoom = 1, undo = [], redo = [], snap = true, picking = false, W = 390, lastKey = '', lastT = 0, fw, fd, hov;
   let nextId = Math.max(0, ...cfg.blocks.map((b) => b.id || 0)) + 1;
   const LAY = ['Classic', 'Wide pro', 'Compact', 'Centered app', 'Sidebar', 'Gold luxe', 'Neon', 'Light clean', 'Rounded cards', 'Terminal'];
   const FONTS = [['System', ''], ['Serif', 'Georgia,serif'], ['Times', '"Times New Roman",serif'], ['Mono', 'ui-monospace,Menlo,Consolas,monospace'], ['Script', '"Brush Script MT","Segoe Script",cursive'], ['Impact', 'Impact,"Arial Black",sans-serif'], ['Rounded', '"Trebuchet MS",sans-serif'], ['Verdana', 'Verdana,sans-serif'], ['Palatino', 'Palatino,"Book Antiqua",serif'], ['Courier', '"Courier New",monospace']];
@@ -157,7 +158,8 @@ async function editor() {
   const cur = () => cfg.blocks.find((b) => b.id === sel);
   const sn = (v) => Math.round(snap ? Math.round(v / 5) * 5 : v);
   const hex = (c) => { const m = String(c).match(/\d+(\.\d+)?/g); if (!m || m.length < 3) return '#000000'; return '#' + m.slice(0, 3).map((x) => Math.round(+x).toString(16).padStart(2, '0')).join(''); };
-  const push = (key) => { const now = Date.now(); if (key && key === lastKey && now - lastT < 800) { lastT = now; return; } lastKey = key || ''; lastT = now; undo.push(JSON.stringify(cfg)); if (undo.length > 80) undo.shift(); redo = []; };
+  const push = (key) => { const now = Date.now(); if (key && key === lastKey && now - lastT < 800) { lastT = now; return; } lastKey = key || ''; lastT = now; undo.push(JSON.stringify(cfg)); if (undo.length > 80) undo.shift(); redo = []; markDirty(true); };
+  function markDirty(d) { dirty = d; const el = $('#eddirty'); if (el) el.textContent = d ? '● not deployed yet' : '✓ deployed'; }
   const restore = (s) => { cfg = norm(JSON.parse(s)); if (!cur()) sel = null; applyAll(); };
   const doUndo = () => { if (!undo.length) return; redo.push(JSON.stringify(cfg)); restore(undo.pop()); };
   const doRedo = () => { if (!redo.length) return; undo.push(JSON.stringify(cfg)); restore(redo.pop()); };
@@ -168,7 +170,7 @@ async function editor() {
       <button data-a="pick" id="edpick">⌖ Pick page element</button><button data-a="snap" id="edsnap" class="on">Snap</button>
       <select id="edz"><option value="1">100%</option><option value="0.75">75%</option><option value="0.5">50%</option><option value="1.25">125%</option></select>
       <select id="edw"><option value="390">Phone</option><option value="768">Tablet</option><option value="1100">Desktop</option></select>
-      <button class="go" data-a="save">Publish</button></div>
+      <button class="go" data-a="save" id="eddeploy">🚀 Deploy edits</button><span class="mute" id="eddirty"></span></div>
     <div class="edmain"><div class="edstage"><div class="edframe" id="edframe" style="width:390px"><iframe id="edf" title="Page preview" src="/?edit=1"></iframe></div></div>
       <div class="edside"><div class="edtabs"><button data-tab="elements" class="on">Elements</button><button data-tab="design">Design</button><button data-tab="page">Page</button><button data-tab="layers">Layers</button></div><div id="edpanel"></div></div></div></div>`;
   const F = $('#edf');
@@ -348,12 +350,14 @@ async function editor() {
     else if (a === 'snap') { snap = !snap; t.classList.toggle('on', snap); }
     else if (a === 'pick') { picking = !picking; t.classList.toggle('on', picking); if (!picking && hov) hov.style.outline = ''; if (picking) say('Tap the part of the page you want to change.', true); }
     else if (a === 'resetel' && picked) { push(); cfg.styles = cfg.styles.filter((r) => r.sel !== picked.sel); cfg.texts = cfg.texts.filter((r) => r.sel !== picked.sel); say('Reset. Publish and reload the page to see the original.', true); applyAll(); }
-    else if (a === 'save') {
-      try { const r = await api('/admin/site', { method: 'POST', body: JSON.stringify(cfg) }); cfg = norm(r); try { localStorage.removeItem('tcSite'); } catch (x) {} say('Published. Everyone now sees this version of the page.', true); }
-      catch (x) { say(x.message === 'Error 404' ? 'The server is missing site-config.js.' : x.message); }
-    }
+    else if (a === 'save') deploy();
   });
   root.addEventListener('click', (e) => { const r = e.target.closest('[data-sel]'); if (r && !e.target.closest('button')) { sel = +r.dataset.sel; picked = null; tab = 'design'; drawSel(); panel(); } });
+  async function deploy() {
+    try { const r = await api('/admin/site', { method: 'POST', body: JSON.stringify(cfg) }); cfg = norm(r); try { localStorage.removeItem('tcSite'); } catch (x) {} markDirty(false); say('Deployed. It is live now: pages that are open update within 15 seconds, no redeploy needed.', true); }
+    catch (x) { say(x.message === 'Error 404' ? 'The server is missing site-config.js.' : x.message); }
+  }
+  window.__deployEdits = deploy;
   $('#edz').onchange = (e) => { zoom = +e.target.value; $('#edframe').style.zoom = zoom; };
   $('#edw').onchange = (e) => { W = +e.target.value; $('#edframe').style.width = W + 'px'; };
   root.addEventListener('input', (e) => {
@@ -431,7 +435,9 @@ async function start() {
   show('summary');
 }
 
+async function deployEdits() { $('#nav').classList.remove('open'); if (window.__deployEdits) await window.__deployEdits(); else say('Open the Editor, make your edits, then press Deploy edits.'); }
 function show(v) {
+  if (v === 'deploy') { deployEdits(); return; }
   if (v !== 'market') clearInterval(admTimer);
   $('#nav').classList.remove('open');
   document.querySelectorAll('#nav button[data-v],#tabbar button[data-v]').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
@@ -452,7 +458,7 @@ async function multiplier() {
     $('#mtxt').value = seq.map((v) => v.toFixed(2)).join(', ');
     $('#mstat').textContent = n + ' values · ' + (n / 3).toFixed(1) + ' seconds · lowest ×' + Math.min(...seq).toFixed(2) + ' · highest ×' + Math.max(...seq).toFixed(2);
   };
-  $('#view').innerHTML = `<div class="card"><div class="mute">The multiplier steps up or down three times a second while a trade is open, and a winning trade pays stake × the multiplier at that moment. Players see this same sequence. Allowed range ×0.1 to ×${MAXM}. ${j.open ? '<b class="err">' + j.open + ' trade(s) are open now: you can only save when they close.</b>' : ''}</div>
+  $('#view').innerHTML = `<div class="card"><div class="mute">This one list does three jobs. It is the payout multiplier (three values a second while a trade is open; a winning trade pays stake × the multiplier at that moment). It is the path of an <b>uptrend</b>. And the <b>downtrend</b> follows the same path upside down, while <b>surplus activation</b> rises along it. So the chart moves like your sequence instead of a smooth curve, and it never pulls back more than 0.81% from its best point. Players see this same sequence. Allowed range ×0.1 to ×${MAXM}. ${j.open ? '<b class="err">' + j.open + ' trade(s) are open now: you can only save when they close.</b>' : ''}</div>
     <div class="card"><svg id="mchart" viewBox="0 0 600 220" style="width:100%;height:auto"></svg><div class="mute" id="mstat"></div></div>
     <div class="card"><b>Build a new sequence</b>
       <div class="row"><input id="m1" type="number" step="0.01" value="1.2" placeholder="Start ×"><input id="m2" type="number" step="0.01" value="5" placeholder="End ×"><input id="m3" type="number" value="22" placeholder="Seconds"><input id="m4" type="number" value="4" placeholder="Wobble %"></div>
@@ -616,7 +622,16 @@ async function transfer() {
     <input id="tnote" placeholder="Reason (required)">
     <button style="width:100%;margin-top:8px" data-act="transfertest">Test run (no money moves)</button>
     <div id="tresult"></div>
-    <button class="go" style="width:100%;margin-top:8px" data-act="transfer">Transfer (real)</button></div>`;
+    <button class="go" style="width:100%;margin-top:8px" data-act="transfer">Transfer (real)</button></div>
+    <div class="card"><b>Demo transfers (practice money)</b>
+    <div class="mute">Move practice money between the demo accounts. Client wallets and live money are never touched. Moving money into Tradecoin value changes the demo price. The demo Surplus is capped at $20: anything above goes to Money transfer.</div>
+    <div class="mute" style="margin-top:8px">From</div><select id="dfrom" ${sel}>${ov.demo.filter((x) => x.key !== 'escrow').map((x) => `<option value="${esc(x.key)}">${esc(x.name)} · ${usd(x.balance)}</option>`).join('')}</select>
+    <div class="mute">To</div><select id="dto" ${sel}>${ov.demo.filter((x) => x.key !== 'escrow').map((x, i) => `<option value="${esc(x.key)}" ${i === 1 ? 'selected' : ''}>${esc(x.name)} · ${usd(x.balance)}</option>`).join('')}</select>
+    <input id="damt" inputmode="decimal" placeholder="Amount (USD)">
+    <input id="dnote" placeholder="Reason (required)">
+    <button style="width:100%;margin-top:8px" data-act="demotest">Test run (no money moves)</button>
+    <div id="dresult"></div>
+    <button class="go" style="width:100%;margin-top:8px" data-act="demosend">Transfer demo money</button></div>`;
 }
 
 /* Coin value chart: draws the real Treasury balance (ticks) as candles or a line. Display only; it never moves by itself. */
@@ -781,7 +796,23 @@ document.addEventListener('click', async (e) => {
       if (!confirm(`Add $${body.amount} to the Treasury reserve?\nSource: ${body.note}`)) return;
       await post('/admin/treasury/fund', body); say('Reserve added', true); return treasury();
     }
+    if (b.dataset.act === 'demotest' || b.dataset.act === 'demosend') {
+      const body = { mode: 'demo', from: $('#dfrom').value, to: $('#dto').value, amount: $('#damt').value, note: $('#dnote').value };
+      if (!body.amount) { $('#dresult').innerHTML = '<div class="card" style="border-color:var(--red)"><b>Enter an amount first</b></div>'; return; }
+      if (b.dataset.act === 'demotest') {
+        body.dry = true; if (!body.note) body.note = 'test run';
+        try { const r = await post('/admin/transfer', body);
+          $('#dresult').innerHTML = `<div class="card"><b>TEST RUN: nothing was moved</b>
+            <div class="row" style="justify-content:space-between;margin-top:6px"><span>${esc(r.from.name)}</span><span>${usd(r.from.before)} → <b>${usd(r.from.after)}</b></span></div>
+            <div class="row" style="justify-content:space-between;margin-top:6px"><span>${esc(r.to.name)}</span><span>${usd(r.to.before)} → <b>${usd(r.to.after)}</b></span></div></div>`;
+        } catch (e) { $('#dresult').innerHTML = `<div class="card" style="border-color:var(--red)"><b>TEST RUN failed</b><div class="mute">${esc(e.message)}</div></div>`; }
+        return;
+      }
+      if (!confirm(`Move $${body.amount} of practice money from ${$('#dfrom').selectedOptions[0].textContent.split(' · ')[0]} to ${$('#dto').selectedOptions[0].textContent.split(' · ')[0]}?\nReason: ${body.note}`)) return;
+      await post('/admin/transfer', body); say('Demo transfer done', true); return transfer();
+    }
     if (b.dataset.act === 'transfertest') {
+      if (!$('#tamt').value) { $('#tresult').innerHTML = '<div class="card" style="border-color:var(--red)"><b>Enter an amount first</b></div>'; return; }
       const body = { from: $('#tfrom').value, to: $('#tto').value, amount: $('#tamt').value, note: $('#tnote').value || 'test run', dry: true };
       try {
         const r = await post('/admin/transfer', body);
