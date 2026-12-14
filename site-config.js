@@ -22,6 +22,7 @@ module.exports = (app) => {
         g1: colr(k.g1, ''), g2: colr(k.g2, ''), ga: num(k.ga, 0, 360, 135), an: ['none', 'fade', 'pulse', 'float', 'spin', 'slide'].includes(k.an) ? k.an : 'none', fx: !!k.fx, lk: !!k.lk })),
       font: String(b.font || '').replace(/[^\w ,'"-]/g, '').slice(0, 80), fsb: num(b.fsb, 0, 22, 0),
       hideTabs: (Array.isArray(b.hideTabs) ? b.hideTabs : []).slice(0, 10).map((x) => String(x).slice(0, 20)) };
+    c.rev = Date.now(); // lets every open page notice the new version
     fs.writeFileSync(FILE, JSON.stringify(c)); res.json(c);
   };
   app.put('/admin/site', require('express').json({ limit: '100kb' }), save);
