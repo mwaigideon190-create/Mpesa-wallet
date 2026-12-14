@@ -272,9 +272,9 @@ app.use((req, res, next) => {
   next();
 });
 app.use((req, res, next) => {
-  res.set({ 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer',
+  res.set({ 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'SAMEORIGIN', 'Referrer-Policy': 'no-referrer',
     'Strict-Transport-Security': 'max-age=15552000; includeSubDomains',
-    'Content-Security-Policy': "frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    'Content-Security-Policy': "frame-ancestors 'self'; base-uri 'self'; object-src 'none'",
     'Permissions-Policy': 'camera=(), microphone=(), geolocation=()' });
   next();
 });
@@ -282,7 +282,7 @@ app.use(['/auth', '/wallet', '/admin'], (req, res, next) => { res.set('Cache-Con
 const adminIps = (E.ADMIN_IPS || '').split(',').map(x => x.trim()).filter(Boolean); // optional allowlist
 app.use(['/admin', '/admin.html'], (req, res, next) => (adminIps.length && !adminIps.includes(req.ip)) ? res.sendStatus(404) : next());
 // Site editor API (Admin > Site). Optional: skipped if site-config.js is missing.
-try { require('./site-config')(app); } catch (e) { console.warn('site-config not loaded:', e.message); }
+try { require('./site-config')(app, [(q, s, n) => auth(q, s, n), (q, s, n) => adminOnly(q, s, n)]); } catch (e) { console.warn('site-config not loaded:', e.message); }
 
 app.use('/admin/site', express.json({ limit: '200kb' })); // the visual editor saves many shapes at once
 app.use(express.json({ limit: '20kb' }));
@@ -421,19 +421,9 @@ app.post('/wallet/withdraw', auth, strict, wrap(async (req, res) => {
   const txId = db.prepare("INSERT INTO txs(user_id,kind,amount,kes) VALUES(?,'withdraw',?,?)").run(req.uid, amount, kes).lastInsertRowid;
   try { post(req.uid, txId, 'debit', -amount); }
   catch (e) { db.prepare("UPDATE txs SET status='failed' WHERE id=?").run(txId); throw e; }
-  try {
-    const st = await sendPayout(u, txId, kes);
-    res.json({ message: st === 'done' ? 'Withdrawal sent to your M-Pesa' : 'Withdrawal processing', tx_id: txId });
-  } catch (e) {
-    if (e.unknown) { // do NOT refund: the payout may have gone through. An admin resolves it from the statement.
-      db.prepare("UPDATE txs SET status='review' WHERE id=?").run(txId);
-      throw new Error('Withdrawal status unknown. Do not retry: support will confirm it shortly.');
-    }
-    if (e.held) throw e;
-    post(req.uid, txId, 'refund', amount);
-    db.prepare("UPDATE txs SET status='failed' WHERE id=?").run(txId);
-    throw e;
-  }
+  // The money is held (already debited). Nothing is sent to M-Pesa until the admin/agent approves it with the signature.
+  db.prepare("UPDATE txs SET status='awaiting_signature' WHERE id=?").run(txId);
+  res.json({ message: 'Withdrawal requested. It is waiting for approval.', tx_id: txId, status: 'awaiting_signature' });
 }));
 
 // ---- Admin / agent (developer) routes ----
@@ -636,6 +626,38 @@ app.post('/admin/signature', auth, adminOnly, wrap(async (req, res) => {
   audit(req.uid, 'signature_set', null, pattern.length + '-tap signature saved');
   res.json({ ok: true, length: pattern.length });
 }));
+// ---- Withdrawal approval: the admin/agent signature releases the payout ----
+function checkSignature(req) {
+  const pattern = req.body.pattern; if (!Array.isArray(pattern) || !pattern.length) throw new Error('Enter the signature first.');
+  const saved = getSignature(); if (!saved) throw new Error('No signature has been set yet. Set it first.');
+  if (!(pattern.length === saved.length && pattern.every((v, i) => v === saved[i]))) { audit(req.uid, 'withdrawal_signature_failed', null, 'wrong signature entered'); throw new Error('Signature does not match. Not approved.'); }
+}
+app.get('/admin/withdrawals', auth, adminOnly, wrap(async (req, res) => {
+  res.json(db.prepare(`SELECT t.id,t.amount,t.kes,t.created_at,u.email,u.phone FROM txs t JOIN users u ON u.id=t.user_id WHERE t.kind='withdraw' AND t.status='awaiting_signature' ORDER BY t.id DESC LIMIT 100`).all());
+}));
+app.post('/admin/withdrawals/:id/approve', auth, adminOnly, wrap(async (req, res) => {
+  const id = Number(req.params.id); checkSignature(req); b2cReady();
+  const t = db.prepare("SELECT * FROM txs WHERE id=? AND kind='withdraw' AND status='awaiting_signature'").get(id);
+  if (!t) throw new Error('This withdrawal is not waiting for approval.');
+  if (db.prepare("UPDATE txs SET status='pending' WHERE id=? AND status='awaiting_signature'").run(id).changes !== 1) throw new Error('Someone else just handled this withdrawal.'); // can never be approved twice
+  const u = db.prepare('SELECT phone FROM users WHERE id=?').get(t.user_id);
+  try {
+    const st = await sendPayout(u, id, t.kes); audit(req.uid, 'withdrawal_approved', t.user_id, `tx ${id} $${(t.amount / 100).toFixed(2)} KES ${t.kes}`);
+    res.json({ ok: true, message: st === 'done' ? 'Sent to M-Pesa' : 'Sent. M-Pesa is processing it.' });
+  } catch (e) {
+    if (e.unknown) { db.prepare("UPDATE txs SET status='review' WHERE id=?").run(id); throw new Error('Status unknown. Do not retry: check the M-Pesa statement, then settle it in Transactions.'); }
+    if (e.held) throw e;
+    post(t.user_id, id, 'refund', t.amount); db.prepare("UPDATE txs SET status='failed' WHERE id=?").run(id); throw e;
+  }
+}));
+app.post('/admin/withdrawals/:id/reject', auth, adminOnly, wrap(async (req, res) => {
+  const id = Number(req.params.id);
+  db.transaction(() => {
+    if (db.prepare("UPDATE txs SET status='failed' WHERE id=? AND kind='withdraw' AND status='awaiting_signature'").run(id).changes !== 1) throw new Error('This withdrawal is not waiting for approval.');
+    const t = db.prepare('SELECT * FROM txs WHERE id=?').get(id); post(t.user_id, id, 'refund', t.amount); audit(req.uid, 'withdrawal_rejected', t.user_id, `tx ${id} $${(t.amount / 100).toFixed(2)} (money returned)`);
+  })();
+  res.json({ ok: true });
+}));
 app.get('/admin/deposits', auth, adminOnly, wrap(async (req, res) => {
   res.json(db.prepare(`SELECT t.id,t.amount,t.kes,t.created_at,u.email,u.phone FROM txs t JOIN users u ON u.id=t.user_id WHERE t.kind='topup' AND t.status='awaiting_signature' ORDER BY t.id DESC LIMIT 100`).all());
 }));
@@ -782,18 +804,23 @@ function simEndTrend() { SIM.RET += SIM.TREND; SIM.TREND = 0; SIM.TON = false; S
 // to the start, 3) fall by up to $5 (if Tradecoin value is under $5: half of it), 4) rise back to the start. A trend starts at the current price: no value is added at its start.
 // ONE-WAY TREND: an uptrend only goes up and a downtrend only goes down. After a trend ends the price HOLDS its level (it no longer eases back
 // to where it started). The only give-back allowed is RETRACE = 0.9 squared percent = 0.81% of the best price reached (enforced in simSync).
-const DOWN_MAX = 5, WAVE_STEPS = 4, RETRACE = 0.0081, shapeAt = (i) => { const lo = SEQ[0], hi = Math.max(...SEQ); return hi > lo ? (SEQ[Math.min(SN - 1, i)] - lo) / (hi - lo) : Math.min(1, i / Math.max(1, SN - 1)); }; // the saved multiplier sequence IS the path: uptrend follows it, downtrend is its opposite, surplus activation rises along it
+const DOWN_MAX = 10, WAVE_STEPS = 4, RETRACE = 0.0081, shapeAt = (i) => { const lo = SEQ[0], hi = Math.max(...SEQ); return hi > lo ? (SEQ[Math.min(SN - 1, i)] - lo) / (hi - lo) : Math.min(1, i / Math.max(1, SN - 1)); }; // the saved multiplier sequence IS the path: uptrend follows it, downtrend is its opposite, surplus activation rises along it
 const simAmp = (S, d) => { const dev = S.IDL + S.RET, cur = simBase(S) + dev;
   if (d > 0) return Math.max(0, simAcct(S.mode, 'surplus') / 100 - dev); // rise by whatever room the Surplus still gives
   return cur >= DOWN_MAX ? DOWN_MAX : Math.max(0, cur / 2); }; // fall by up to $5 (half of the price if it is under $5)
 function simStartTrend(d, iw) { if (SIM.TON) SIM.RET += SIM.TREND; SIM.TREND = 0; SIM.TD = d; SIM.IW = !!iw; SIM.TI = 0; SIM.PH = [];
   if (SIM.DIR !== d) { SIM.DIR = d; SIM.PK = null; }
-  const a = simAmp(SIM, d); if (a >= .01) SIM.PH.push({ s: d, a, back: false });
+  if (iw) { // SURPLUS ACTIVATION: the Surplus lifts the market (up to everything it holds), it returns it, then the market gives up to $10 (half of itself if under $10) back to the Surplus and returns to where it started
+    SIM.DIR = 0; SIM.PK = null; SIM.IW = true;
+    const a1 = simAmp(SIM, d), a3 = simAmp(SIM, -d);
+    if (a1 >= .01) SIM.PH.push({ s: d, a: a1, back: false }, { s: d, a: a1, back: true });
+    if (a3 >= .01) SIM.PH.push({ s: -d, a: a3, back: false }, { s: -d, a: a3, back: true });
+  } else { const a = simAmp(SIM, d); if (a >= .01) SIM.PH.push({ s: d, a, back: false }); }
   SIM.TON = SIM.PH.length > 0; } // no money behind the move: no trend
 function simWaveStep(S) { // advances 4 values; returns the offsets passed through this second
   const out = []; for (let k = 0; k < WAVE_STEPS && S.TON; k++) { S.TI++;
     const p = S.PH[0], sh = shapeAt(S.TI); out.push(p.s * p.a * (p.back ? 1 - sh : sh)); S.TREND = out[out.length - 1];
-    if (S.TI >= SN - 1) { S.RET += p.s * p.a; S.TREND = 0; S.PH.shift(); S.TI = 0; if (!S.PH.length) S.TON = false; } }
+    if (S.TI >= SN - 1) { if (!S.IW) { S.RET += p.s * p.a; S.TREND = 0; } S.PH.shift(); S.TI = 0; if (!S.PH.length) { S.TON = false; if (S.IW) S.TREND = 0; } } }
   return out; }
 // AI: more Sells than Buys -> uptrend, more Buys than Sells -> downtrend, equal -> surplus on. Clients are told when the AI is on.
 function simAi() { const { b, s } = simCounts(), want = s > b ? 1 : b > s ? -1 : 0;
@@ -802,7 +829,7 @@ function simAi() { const { b, s } = simCounts(), want = s > b ? 1 : b > s ? -1 :
 const simBase = (S) => Math.max(0, simAcct(S.mode, 'coinvalue') - (S.XS !== 'idle' ? Math.round(S.XP * 100) : 0)) / 100;
 const simSync = () => { const base = simBase(SIM), dev = SIM.IDL + SIM.TREND + SIM.RET, room = simAcct(SIM.mode, 'surplus') / 100;
   const lvl = base + Math.max(-base, Math.min(room, dev));
-  let v = Math.max(0, lvl * (1 - (SIM.DIR || 0) * (SIM.TON || SIM.FROZEN ? 0 : (SIM.U || 0))) + SIM.XOFF);
+  let v = Math.max(0, lvl * (1 - (SIM.DIR || 0) * (SIM.FROZEN ? 0 : (SIM.U || 0))) * (1 + (SIM.FROZEN ? 0 : (SIM.MN || 0))) + SIM.XOFF); // MN: a tiny live flicker, so the chart is never a dead straight line
   if (SIM.FROZEN || !SIM.DIR) SIM.PK = null; // closed for a transfer, or no trend set: no pullback rule
   else if (SIM.DIR > 0) { if (SIM.PK == null || v > SIM.PK) SIM.PK = v; else v = Math.max(v, SIM.PK * (1 - RETRACE)); }
   else { if (SIM.PK == null || v < SIM.PK) SIM.PK = v; else v = Math.min(v, SIM.PK * (1 + RETRACE)); }
@@ -818,10 +845,10 @@ function simTick() {
       else off = A;
       S.XOFF = off; if (k >= XN) { if (S.XSRC !== 'transfer' && S.XA > 0) accAdd(S.mode, 'coinvalue', 0, Math.round(S.XA * 100), 'add value to Tradecoin'); S.XP = 0; S.XOFF = 0; S.XR = null; S.FROZEN = false; S.OPEN = true; S.XS = 'idle'; } }
   } else {
-    if (S.AI) simAi();
+    S.MN = (Math.random() - .5) * .0012; if (S.DIR) S.U = Math.max(0, Math.min(0.0075, (S.U || 0) + (Math.random() - .5) * .0016));
+    if (S.AI) simAi(); else if (S.SURP && !S.TON) simStartTrend(1, true);
     if (S.TON) { const o = simWaveStep(S), last = o.length ? o[o.length - 1] : 0; if (o.length) { S.WH = Math.max(0, Math.max(...o) - last); S.WL = Math.max(0, last - Math.min(...o)); } if (!S.TON && S.AI) simAi(); }
     else if (S.DIR) { // a trend is set: the chart stays alive with small moves that keep the direction (never more than 0.75% back from the best price)
-      S.U = Math.max(0, Math.min(0.0075, (S.U || 0) + (Math.random() - 0.5) * 0.0016));
       if (S.U < 0.0003 && Math.random() < 0.5) S.RET += S.DIR * simBase(S) * 0.0004; // a new high (or low): creeps with the trend
     }
     else if (!S.DIR) { // idle wobble (switched off while a trend is set, so it cannot pull the price back): it can fall only by what the Tradecoin value account holds, and rise only by what the Surplus account holds (fed by commissions)
@@ -854,8 +881,9 @@ const mkAdm = (m) => accBal(m === 'live' ? 'live' : 'demo', 'moneytransfer') / 1
 app.get('/admin/sim', auth, adminOnly, wrap(async (req, res) => { useSim(req.query.m); res.json({ ...simView(req.query.hist === '1'), adm: mkAdm(req.query.m), counts: simAdminCounts(SIM.mode), marks: simMarks(SIM.mode) }); }));
 app.post('/admin/sim', auth, adminOnly, wrap(async (req, res) => {
   const b = req.body || {}, S = useSim(b.m); let note = '';
-  if (b.action === 'mode') { S.AI = false; if (b.val === 'auto') { if (S.TON) simEndTrend(); S.DIR = 0; S.PK = null; } else if (b.val === 'up' || b.val === 'down') { if (!S.FROZEN) simStartTrend(b.val === 'up' ? 1 : -1); } else throw new Error('Unknown mode'); note = 'mode ' + b.val; }
-  else if (b.action === 'ai') { S.AI = !!b.on; if (S.AI && !S.FROZEN) simAi(); else if (!S.AI && S.TON) simEndTrend(); note = 'ai ' + (S.AI ? 'on' : 'off'); }
+  if (b.action === 'mode') { S.AI = false; if (b.val === 'auto') { if (S.TON) simEndTrend(); S.DIR = 0; S.PK = null; S.SURP = true; if (!S.FROZEN) simStartTrend(1, true); } /* Surplus on: wave up, back, down, back, repeating */
+    else if (b.val === 'up' || b.val === 'down') { S.SURP = false; if (!S.FROZEN) simStartTrend(b.val === 'up' ? 1 : -1); } else throw new Error('Unknown mode'); note = 'mode ' + b.val; }
+  else if (b.action === 'ai') { S.AI = !!b.on; if (S.AI) S.SURP = false; if (S.AI && !S.FROZEN) simAi(); else if (!S.AI && S.TON) simEndTrend(); note = 'ai ' + (S.AI ? 'on' : 'off'); }
   else if (b.action === 'xfer-close') { const a = Number(b.amount); if (!(a > 0 && a <= 100000)) throw new Error('Enter an amount above 0');
     if (S.XS !== 'idle') throw new Error('A transfer is already in progress');
     if (b.src === 'transfer') { // Money transfer account -> Tradecoin value account (same amount leaves one and arrives in the other)
@@ -1114,8 +1142,9 @@ app.post('/mpesa/stk-callback/:secret', guard, (req, res) => {
           const receipt = (items.find(i => i.Name === 'MpesaReceiptNumber') || {}).Value;
           const paid = (items.find(i => i.Name === 'Amount') || {}).Value;
           if (Number(paid) === tx.kes) {
-            // Money received from M-Pesa, but not yet added to the wallet: an agent must approve it with the signature first.
-            db.prepare("UPDATE txs SET status='awaiting_signature', receipt=?, raw=? WHERE id=?").run(receipt, JSON.stringify(c), tx.id);
+            // Deposits are credited straight away: no approval needed. (Only WITHDRAWALS wait for the admin's signature.)
+            post(tx.user_id, tx.id, 'credit', tx.amount);
+            db.prepare("UPDATE txs SET status='success', receipt=?, raw=? WHERE id=?").run(receipt, JSON.stringify(c), tx.id);
           } else db.prepare("UPDATE txs SET status='review', raw=? WHERE id=?").run(JSON.stringify(c), tx.id);
         } else db.prepare("UPDATE txs SET status='failed', raw=? WHERE id=?").run(JSON.stringify(c), tx.id);
       })();
@@ -1141,6 +1170,11 @@ app.post('/mpesa/b2c-result/:secret', guard, (req, res) => {
 // Timeout = outcome unknown. Do NOT auto-refund; verify with Transaction Status or the M-Pesa statement.
 app.post('/mpesa/b2c-timeout/:secret', guard, (req, res) => { console.warn('B2C timeout', JSON.stringify(req.body)); ack(res); });
 
+// One time: deposits that were still waiting for the old approval step are released now (deposits no longer need approval).
+try {
+  const oldDep = db.prepare("SELECT * FROM txs WHERE kind='topup' AND status='awaiting_signature'").all();
+  if (oldDep.length) { db.transaction(() => { for (const t of oldDep) { post(t.user_id, t.id, 'credit', t.amount); db.prepare("UPDATE txs SET status='success' WHERE id=?").run(t.id); } })(); console.log('Released ' + oldDep.length + ' deposit(s) from the old approval step'); }
+} catch (e) { console.error('release old deposits', e.message); }
 const server = app.listen(E.PORT || 3000, '0.0.0.0', () => {
   console.log(`Wallet API on :${E.PORT || 3000} (${E.MPESA_ENV || 'sandbox'}), db: ${DB_FILE}`);
   console.log(BUNI
