@@ -10,7 +10,7 @@
 /* Trade coin site settings: loads what the admin saved (Admin > Editor) and applies it. Safe if the server has none.
    Exposes window.tcSite.apply(config) so the admin editor can preview changes live inside this page (/?edit=1). */
 (function(){
-  var D=document.documentElement,setVars=[],EDIT=/[?&]edit=1/.test(location.search);
+  var hid=[],orig=new Map(),lastRev=0,D=document.documentElement,setVars=[],EDIT=/[?&]edit=1/.test(location.search);
   var HEX=/^#[0-9a-f]{6}$/i,URL_OK=/^(https:\/\/|\/)[^\s"'<>]{1,400}$/,LINK_OK=/^(https:\/\/|\/|#)[^\s"'<>]{0,300}$/;
   var CLIP={tri:'polygon(50% 0,100% 100%,0 100%)',star:'polygon(50% 0%,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)',
     heart:'polygon(50% 100%,10% 60%,0 35%,5% 15%,20% 3%,35% 3%,50% 18%,65% 3%,80% 3%,95% 15%,100% 35%,90% 60%)',arrow:'polygon(0 30%,60% 30%,60% 0,100% 50%,60% 100%,60% 70%,0 70%)',
@@ -58,9 +58,10 @@
       if(d)css+='\n'+sel+'{'+d+'}';});
     var s=document.getElementById('tcCss')||document.head.appendChild(Object.assign(document.createElement('style'),{id:'tcCss'}));s.textContent=css;
     function t(){
-      (c.texts||[]).forEach(function(r){try{if(!r.sel)return;document.querySelectorAll(r.sel).forEach(function(e){e.textContent=r.text})}catch(x){}});
+      orig.forEach(function(v,e){e.textContent=v});orig.clear();hid.forEach(function(e){e.style.display=''});hid=[];   // undo the previous version first, so a removed edit really goes away
+      (c.texts||[]).forEach(function(r){try{if(!r.sel)return;document.querySelectorAll(r.sel).forEach(function(e){if(!orig.has(e))orig.set(e,e.textContent);e.textContent=r.text})}catch(x){}});
       if(c.title)document.title=c.title;
-      (c.hideTabs||[]).forEach(function(n){document.querySelectorAll('[data-tab="'+n+'"]').forEach(function(e){e.style.display='none'})});
+      (c.hideTabs||[]).forEach(function(n){document.querySelectorAll('[data-tab="'+n+'"]').forEach(function(e){e.style.display='none';hid.push(e)})});
       render(c.blocks);}
     if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',t);else t();
     if(!EDIT)addEventListener('load',function(){setTimeout(t,1500)});
@@ -69,7 +70,9 @@
   var cached;try{cached=JSON.parse(localStorage.getItem('tcSite')||'null')}catch(e){}
   if(!EDIT)apply(cached);
   var q=location.search.match(/[?&]layout=(\d+)/);if(q)apply({layout:q[1]});   // preview: /?layout=5
-  fetch('/site/config',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(c){if(c&&c.layout){try{localStorage.setItem('tcSite',JSON.stringify(c))}catch(e){}window.tcCfg=c;if(!EDIT)apply(c);}}).catch(function(){});
+  fetch('/site/config',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(c){if(c&&c.layout){try{localStorage.setItem('tcSite',JSON.stringify(c))}catch(e){}window.tcCfg=c;lastRev=c.rev||0;if(!EDIT)apply(c);}}).catch(function(){});
+  // LIVE: when the admin presses Deploy edits, every open page picks the new version up within 15 seconds (no reload, no new deploy)
+  if(!EDIT)setInterval(function(){if(document.hidden)return;fetch('/site/config',{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(c){if(c&&c.rev&&c.rev!==lastRev){lastRev=c.rev;try{localStorage.setItem('tcSite',JSON.stringify(c))}catch(e){}apply(c);}}).catch(function(){});},15000);
 })();
 
 </script>
@@ -302,10 +305,59 @@
   .hm-tag{display:inline-block;font-size:10px;padding:1px 7px;border-radius:3px;margin-right:6px;border:1px solid}
   .hm-tag.real{color:#2bb54f;border-color:#2bb54f}.hm-tag.demo{color:#ffd166;border-color:#ffb020}.hm-tag.gr{color:var(--muted);border-color:var(--line);background:var(--tab)}
   .hm-tile.hl{background:color-mix(in srgb,var(--accent) 22%,var(--tab));color:#8fb2ff}
+
+/* ===== HOME LAYOUT (profile row, animated banner, account card, bottom nav) ===== */
+body[data-tab="home"] > header { display:none; } body[data-tab="home"] .wrap { padding-top:12px; }
+.hm-top { margin:0 2px 14px; } .avatar-o { display:grid; place-items:center; width:38px; height:38px; color:var(--muted); }
+.hm-name b { font-size:17px; font-weight:600; } .hm-badge { background:#2f5bd8; color:#fff; font-size:11px; padding:1px 8px; border-radius:3px; }
+.hm-bell { position:relative; } .hm-bell svg { animation:tcRing 5s ease-in-out infinite; transform-origin:50% 10%; }
+.hm-bd { position:absolute; top:-3px; right:-5px; min-width:21px; height:21px; border-radius:11px; background:#e5373a; color:#fff; font:700 11px/21px system-ui,sans-serif; text-align:center; font-style:normal; box-shadow:0 0 0 2px var(--bg,#111); animation:tcPulse 2s ease-in-out infinite; }
+.hm-banner { border-radius:14px; border:1px solid color-mix(in srgb,var(--text) 14%,transparent); }
+.hm-slide { min-height:300px; padding:22px 20px; justify-content:flex-end; align-items:flex-end; }
+.hm-slide.coral { background:#f5a48d; color:#3b1a10; --paper:#fff; --ink:#2a1209; } .hm-slide.blue { background:linear-gradient(135deg,#2f6bf0,#1b3a9e); color:#fff; --paper:#fff; --ink:#0b1b55; } .hm-slide.violet { background:linear-gradient(135deg,#8b5cf6,#4c1d95); color:#fff; --paper:#fff; --ink:#26105a; }
+.hm-copy { position:relative; z-index:1; width:50%; display:flex; flex-direction:column; align-items:flex-end; text-align:right; gap:10px; margin-bottom:6px; animation:tcSlideIn .9s ease both; }
+.hm-slide h2 { font-size:17px; font-weight:500; line-height:1.35; color:inherit; } .hm-slide p { max-width:none; font-size:15px; line-height:1.4; color:inherit; opacity:1; }
+.hm-cta { background:#fff; color:#2a1209; font-weight:700; font-size:15px; padding:13px 28px; border-radius:30px; box-shadow:0 4px 14px rgba(0,0,0,.18); overflow:hidden; }
+.hm-cta:after { content:""; position:absolute; top:0; left:-60%; width:40%; height:100%; background:linear-gradient(100deg,transparent,rgba(255,255,255,.85),transparent); transform:skewX(-20deg); animation:tcShine 3.4s ease-in-out infinite; }
+.hm-x { background:rgba(0,0,0,.4); width:30px; height:30px; } .hm-dots { margin:14px 0 18px; gap:12px; } .hm-dots i { width:11px; height:11px; background:#4b4d52; transition:all .3s; } .hm-dots i.on { background:#2f6bf0; transform:scale(1.15); }
+.art { position:absolute; left:0; bottom:0; width:66%; height:100%; overflow:visible; } .art * { transform-box:fill-box; }
+.art .cd line { stroke:var(--paper); stroke-width:3; stroke-linecap:round; } .art .cd rect { fill:var(--paper); } .art .cd rect.dk { fill:var(--ink); }
+.art .cd { transform-origin:50% 100%; animation:tcGrow 2.8s ease-in-out infinite; animation-delay:var(--d); }
+.art .trend { stroke:var(--ink); stroke-width:4; stroke-linecap:round; stroke-linejoin:round; fill:none; stroke-dasharray:420; stroke-dashoffset:420; animation:tcDraw 4.4s ease-in-out infinite; }
+.art .arrowhead { fill:var(--ink); animation:tcDrawHead 4.4s ease-in-out infinite; transform-origin:center; }
+.art .net { transform-origin:center; animation:tcSpin 38s linear infinite; } .art .net line { stroke:var(--paper); stroke-width:2.5; opacity:.9; } .art .net circle { fill:var(--paper); transform-origin:center; animation:tcNode 2.4s ease-in-out infinite; animation-delay:var(--d); }
+.art .coin { animation:tcFloat 3.6s ease-in-out infinite; } .art .coin circle { fill:var(--ink); stroke:var(--paper); stroke-width:3; } .art .coin text { fill:var(--paper); font:700 22px system-ui,sans-serif; } .art .coin g { transform-origin:center; animation:tcFlip 5s ease-in-out infinite; }
+.art .sp { fill:var(--paper); transform-origin:center; animation:tcTwinkle 2.2s ease-in-out infinite; animation-delay:var(--d); }
+.art .bub { fill:none; stroke:var(--paper); stroke-width:2; opacity:0; animation:tcRise 5s ease-in infinite; animation-delay:var(--d); }
+.hm-card { animation:tcUp .6s ease both; } .hm-card:nth-of-type(1) { animation-delay:.1s; } .hm-card + .hm-card { animation-delay:.2s; }
+.hm-line b { font-size:21px; font-weight:600; } .hm-line .sub { font-size:13px; } .hm-bal { animation:tcPop .7s cubic-bezier(.2,1.6,.4,1) both; }
+.hm-tile { transition:transform .15s, background .2s; } .hm-tile:active { transform:scale(.94); } .hm-tile .ic svg { animation:tcBob 3.2s ease-in-out infinite; } .hm-tile:nth-child(2) .ic svg { animation-delay:.4s; } .hm-tile:nth-child(3) .ic svg { animation-delay:.8s; }
+.hm-kebab { background:none; border:none; color:var(--muted); font-size:22px; line-height:1; cursor:pointer; padding:4px 8px; }
+.hm-create { display:flex; align-items:center; gap:10px; margin:18px auto 4px; background:color-mix(in srgb,var(--text) 8%,var(--card)); border:none; border-radius:10px; padding:14px 26px; color:var(--text); font-size:15px; font-weight:500; cursor:pointer; }
+.hm-create svg { animation:tcSpinSlow 8s linear infinite; }
+.discseg { margin:0 0 12px; }
+@media (max-width:700px) { .bnav button { font-size:11px; padding:10px 2px 9px; font-weight:600; gap:5px; } .bnav button .ic svg { width:26px; height:26px; } .bnav button.on .ic svg { animation:tcPop .5s cubic-bezier(.2,1.6,.4,1); } .bnav button.on { color:var(--text); } .bnav button .ic { transition:transform .2s; } .bnav button:active .ic { transform:scale(.88); } }
+@keyframes tcUp { from { opacity:0; transform:translateY(18px); } to { opacity:1; transform:none; } }
+@keyframes tcSlideIn { from { opacity:0; transform:translateX(26px); } to { opacity:1; transform:none; } }
+@keyframes tcPop { 0% { transform:scale(.7); opacity:0; } 100% { transform:scale(1); opacity:1; } }
+@keyframes tcGrow { 0%,100% { transform:scaleY(.6); } 50% { transform:scaleY(1.05); } }
+@keyframes tcDraw { 0% { stroke-dashoffset:420; } 55%,100% { stroke-dashoffset:0; } }
+@keyframes tcDrawHead { 0%,45% { opacity:0; transform:scale(.4); } 60%,100% { opacity:1; transform:scale(1); } }
+@keyframes tcSpin { to { transform:rotate(360deg); } } @keyframes tcSpinSlow { to { transform:rotate(360deg); } }
+@keyframes tcNode { 0%,100% { transform:scale(.8); } 50% { transform:scale(1.25); } }
+@keyframes tcFloat { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-12px); } }
+@keyframes tcFlip { 0%,40%,100% { transform:scaleX(1); } 50% { transform:scaleX(.1); } 60% { transform:scaleX(-1); } 90% { transform:scaleX(-1); } }
+@keyframes tcTwinkle { 0%,100% { opacity:.15; transform:scale(.5) rotate(0); } 50% { opacity:1; transform:scale(1.2) rotate(45deg); } }
+@keyframes tcRise { 0% { opacity:0; transform:translateY(20px) scale(.6); } 20% { opacity:.8; } 100% { opacity:0; transform:translateY(-70px) scale(1.2); } }
+@keyframes tcShine { 0%,55% { left:-60%; } 100% { left:140%; } }
+@keyframes tcRing { 0%,86%,100% { transform:rotate(0); } 88% { transform:rotate(14deg); } 90% { transform:rotate(-12deg); } 92% { transform:rotate(9deg); } 94% { transform:rotate(-6deg); } 96% { transform:rotate(0); } }
+@keyframes tcPulse { 0%,100% { transform:scale(1); } 50% { transform:scale(1.18); } }
+@keyframes tcBob { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-3px); } }
+@media (prefers-reduced-motion: reduce) { .hm-card, .hm-copy, .hm-bal, .art *, .hm-bell svg, .hm-bd, .hm-cta:after, .hm-tile .ic svg, .hm-create svg { animation:none !important; } .art .trend { stroke-dashoffset:0; } }
 </style>
 <script>try{var s=JSON.parse(localStorage.getItem('thSettings')||'{}'),r=document.documentElement,t=s.theme==='light'||(s.theme==='auto'&&matchMedia('(prefers-color-scheme: light)').matches)?'light':'dark';r.dataset.theme=t;var c=(s.colors||{})[t]||{};for(var k in c)if(/^#[0-9a-f]{6}$/i.test(c[k]))r.style.setProperty('--'+k,c[k])}catch(e){}</script>
 </head>
-<body>
+<body data-tab="home">
 <header>
   <div class="brand"><svg class="logo" viewBox="0 0 64 64" role="img" aria-label="Tradecoin logo"><rect width="64" height="64" rx="15" class="lb"/><g class="lw"><line x1="19" y1="30" x2="19" y2="50"/><line x1="32" y1="20" x2="32" y2="46"/><line x1="45" y1="12" x2="45" y2="38"/></g><g class="lc"><rect x="15" y="36" width="8" height="10" rx="2" opacity=".55"/><rect x="28" y="26" width="8" height="14" rx="2" opacity=".8"/><rect x="41" y="16" width="8" height="16" rx="2"/></g></svg><div><h1>Trade <span>coin</span></h1><p>Trade coin · Trade responsibly · 18+</p></div></div>
   <div class="hdr-r"><button type="button" class="wl-btn icon-btn" id="setBtn" aria-label="Settings" title="Settings">⚙</button><button type="button" class="wl-btn" id="authBtn">Sign in</button><div class="live" id="live" role="status">● Live</div></div>
@@ -632,6 +684,7 @@ const tabs = [...document.querySelectorAll('.tabs [role=tab]')];
 function showTab(id, focus){
   if (id === 'quotes' || id === 'charts') id = 'trade'; // Quotes and Charts are removed
   if (id === 'admin' && !isAdmin()) id = 'home';
+  document.body.dataset.tab = id;
   tabs.forEach(t => { const on = t.dataset.tab === id; t.setAttribute('aria-selected', on); t.tabIndex = on ? 0 : -1; if (on && focus) t.focus(); });
   document.querySelectorAll('.panel').forEach(p => p.classList.toggle('on', p.id === id));
   if (id === 'charts' && !chartMade) createChart($('symbolSelect').value);
@@ -874,6 +927,7 @@ function openWallet(mode){
 }
 async function pollWithdraw(id, msg){
   for (let n = 0; n < 40; n++) {
+    if (n === 0) { const t0 = await api('/wallet/tx/' + id); if (t0.status === 'awaiting_signature') { sayTo(msg, 'Waiting for approval. Your money is held safely and is sent once it is approved. Follow it in History.', true); return 'done'; } }
     await new Promise(r => setTimeout(r, 3000));
     const t = await api('/wallet/tx/' + id);
     if (t.status === 'success') { sayTo(msg, 'Confirmed. You have received KES ' + Number(t.kes || 0).toLocaleString() + ' on M-Pesa' + (t.receipt ? ' (Ref ' + t.receipt + ')' : '') + '.', true); loadWallet(); return 'done'; }
@@ -912,7 +966,7 @@ function withdrawFlow(body){
   body.append(mkx('p', 'info', 'Withdrawals are paid only to your registered number ' + (W.payout_phone || '') + '. Available: ' + (W.balance == null ? '—' : kes(W.balance)) + '.'), amt.l, est, pw.l, go, msg);
   go.onclick = async () => {
     go.disabled = true; sayTo(msg, '');
-    try { const r = await api('/wallet/withdraw', 'POST', { usd:Number(amt.i.value), password:pw.i.value }); sayTo(msg, 'Withdrawal requested. Waiting for M-Pesa to confirm...', true); go.hidden = true; loadWallet(); await pollWithdraw(r.tx_id, msg); }
+    try { const r = await api('/wallet/withdraw', 'POST', { usd:Number(amt.i.value), password:pw.i.value }); sayTo(msg, 'Withdrawal requested. It is waiting for approval. Your money is held safely and is sent to M-Pesa once it is approved. You can follow it in History.', true); go.hidden = true; loadWallet(); }
     catch (e) { sayTo(msg, e.message); go.disabled = false; }
   };
 }
@@ -924,7 +978,7 @@ function payoutFlow(body){
   go.onclick = async () => { go.disabled = true; try { const r = await api('/api/payout-phone', 'POST', { phone:ph.i.value, otp_id:otp, otp:code.i.value.trim() }); sayTo(msg, 'Saved. Withdrawals open after ' + r.cooldown_hours + ' hours.', true); go.hidden = code.l.hidden = true; loadWallet(); } catch (e) { sayTo(msg, e.message); go.disabled = false; } };
 }
 function historyFlow(body){
-  const ST = { pending:'Pending', review:'In review', approved:'Approved', processing:'Processing', completed:'Completed', failed:'Failed', rejected:'Rejected', returned:'Not sent. Money is back in your wallet', awaiting_signature:'Waiting for agent approval' };
+  const ST = { pending:'Pending', review:'In review', approved:'Approved', processing:'Processing', completed:'Completed', failed:'Failed', rejected:'Rejected', returned:'Not sent. Money is back in your wallet', awaiting_signature:'Waiting for approval' };
   if (!W.tx.length) return void body.append(mkx('p', 'info', 'No transactions yet.'));
   W.tx.forEach(t => { const r = mkx('div', 'txrow'), l = mkx('div'), rr = mkx('div'); rr.style.textAlign = 'right'; l.append(mkx('span', '', ({ deposit:'Deposit', withdrawal:'Withdrawal' }[t.kind] || String(t.kind).replace(/^./, (c) => c.toUpperCase()))), mkx('small', '', new Date(t.created_at).toLocaleString())); rr.append(mkx('span', '', kes(t.amount)), mkx('small', '', (t.kind === 'withdrawal' && t.status === 'completed') ? ('Received on M-Pesa' + (t.kes ? ' (KES ' + Number(t.kes).toLocaleString() + ')' : '') + (t.receipt ? ' · Ref ' + t.receipt : '')) : (ST[t.status] || t.status))); r.append(l, rr); body.append(r); });
 }
@@ -940,17 +994,29 @@ const MK = '<svg class="mk" viewBox="0 0 64 64" aria-hidden="true"><g stroke="#f
 let homeSeg = 'wl';
 function openInfo(title, nodes){ $('infoTitle').textContent = title; const b = $('infoBody'); b.innerHTML = ''; b.append(...nodes); $('infoDlg').showModal(); }
 $('infoClose').addEventListener('click', () => $('infoDlg').close());
+const NAVI = { fund:'<rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18M16 15h2"/>', trade:'<path d="M7 4v13M7 4L4 7M7 4l3 3M17 20V7M17 20l-3-3M17 20l3-3"/>', discover:'<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>', profile:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4-6.5 8-6.5s7 2 8 6.5"/>' };
+function openProfile(){
+  const mk = (tag, cls, txt) => { const n = document.createElement(tag); if (cls) n.className = cls; if (txt != null) n.textContent = txt; return n; };
+  if (!sb) return openInfo('Account', [mk('p', '', 'Accounts are not available on this site yet.')]);
+  if (!user) return openAuth();
+  const st = mk('button', '', 'Settings'); st.type = 'button'; st.onclick = () => { $('infoDlg').close(); $('setBtn').click(); };
+  const so = mk('button', 'primary', 'Sign out'); so.type = 'button'; so.onclick = () => { $('infoDlg').close(); signOut(); };
+  const since = user.created_at ? new Date(user.created_at).toLocaleDateString(undefined, { year:'numeric', month:'short', day:'numeric' }) : '';
+  openInfo('Your account', [mk('div', '', 'Email: ' + user.email), mk('div', '', 'Member since: ' + (since || '—')), st, so]);
+}
 function buildNav(){
   const n = $('bnav'); n.innerHTML = '';
-  tabs.filter(t => !t.hidden).forEach(t => {
-    const b = document.createElement('button'); b.type = 'button'; b.dataset.tab = t.dataset.tab;
-    b.innerHTML = '<span class="ic">' + ico(P[t.dataset.tab], 22) + '</span><span></span>'; b.lastChild.textContent = t.textContent; b.onclick = () => showTab(t.dataset.tab); n.appendChild(b);
+  [['home', 'Home', P.home, () => showTab('home')], ['fund', 'Fund', NAVI.fund, () => (user ? openWallet('deposit') : openAuth())], ['trade', 'Trade', NAVI.trade, () => showTab('trade')],
+   ['discover', 'Discover', NAVI.discover, () => showTab('strategies')], ['profile', 'Profile', NAVI.profile, openProfile]].forEach(([k, label, path, fn]) => {
+    const b = document.createElement('button'); b.type = 'button'; b.dataset.nav = k; b.innerHTML = '<span class="ic">' + ico(path, 26) + '</span><span></span>'; b.lastChild.textContent = label; b.onclick = fn; n.appendChild(b);
   });
+  ['strategies', 'glossary'].forEach(id => { const sec = $(id); if (!sec || sec.querySelector('.discseg')) return; const sg = document.createElement('div'); sg.className = 'hm-seg discseg';
+    [['strategies', 'Strategies'], ['glossary', 'Glossary']].forEach(([t, l]) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.d = t; b.textContent = l; b.setAttribute('aria-pressed', t === id); b.onclick = () => showTab(t); sg.append(b); }); sec.prepend(sg); });
   syncNav();
 }
 function syncNav(){
-  const cur = tabs.find(t => t.getAttribute('aria-selected') === 'true'), id = cur && cur.dataset.tab;
-  document.querySelectorAll('#bnav button').forEach(b => { b.classList.toggle('on', b.dataset.tab === id); b.setAttribute('aria-current', b.dataset.tab === id ? 'page' : 'false'); });
+  const cur = tabs.find(t => t.getAttribute('aria-selected') === 'true'), id = cur && cur.dataset.tab, key = id === 'strategies' || id === 'glossary' ? 'discover' : id;
+  document.querySelectorAll('#bnav button').forEach(b => { b.classList.toggle('on', b.dataset.nav === key); b.setAttribute('aria-current', b.dataset.nav === key ? 'page' : 'false'); });
 }
 let acctSeg = 'real';
 function renderHome(){
@@ -963,80 +1029,80 @@ function renderHome(){
   const tabOn = id => { const t = tabs.find(x => x.dataset.tab === id); return t && !t.hidden; };
 
   /* profile row */
+  const EDITMODE = /[?&]edit=1/.test(location.search), samp = EDITMODE && !user;
   const top = mk('div', 'hm-top'), who = mk('button', 'hm-who'); who.type = 'button';
-  const nm = mk('span', 'hm-name'); nm.append(mk('b', '', name), mk('em', 'hm-badge', user ? 'Member' : 'Guest'));
-  who.append(mk('span', 'avatar', name[0].toUpperCase()), nm, icon(P.chev, 16));
-  who.onclick = () => {
-    if (!sb) return openInfo('Account', [mk('p', '', 'Accounts are not available on this site yet.')]);
-    if (!user) return openAuth();
-    const so = mk('button', 'primary', 'Sign out'); so.type = 'button'; so.onclick = () => { $('infoDlg').close(); signOut(); };
-    openInfo('Your account', [mk('div', '', 'Email: ' + user.email), mk('div', '', 'Member since: ' + (since || '—')), mk('div', '', 'Saved markets: ' + wl.length), so]);
-  };
-  const bell = mk('button', 'hm-bell'); bell.type = 'button'; bell.setAttribute('aria-label', 'Notifications'); bell.innerHTML = ico(P.bell, 22);
-  bell.onclick = () => openInfo('Notifications', [mk('p', '', 'You are all caught up.')]);
+  const nm = mk('span', 'hm-name'); nm.append(mk('b', '', samp ? 'Member name' : name), mk('em', 'hm-badge', user || samp ? 'Standard member' : 'Guest'));
+  const av = mk('span', 'avatar-o'); av.innerHTML = ico('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="10" r="3"/><path d="M6.5 18.5c1.2-2.4 3.2-3.5 5.5-3.5s4.3 1.1 5.5 3.5"/>', 32);
+  who.append(av, nm, icon(P.chev, 16)); who.onclick = openProfile;
+  const bell = mk('button', 'hm-bell'); bell.type = 'button'; bell.setAttribute('aria-label', 'Notifications'); bell.innerHTML = ico(P.bell, 26);
+  const nCount = (W.tx || []).filter(t => ['awaiting_signature', 'pending', 'review'].includes(t.status)).length; if (nCount) bell.append(mk('i', 'hm-bd', String(nCount)));
+  bell.onclick = () => openInfo('Notifications', [mk('p', '', nCount ? 'You have ' + nCount + ' transaction(s) in progress. Open History to follow them.' : 'You are all caught up.')]);
   top.append(who, bell); el.append(top);
 
-  /* promo banner */
+  /* animated promo banner: every object in the picture moves */
+  const ART = () => '<svg class="art" viewBox="0 0 320 240" aria-hidden="true"><g>' + [[24, 150, 44], [52, 122, 62], [80, 104, 70], [108, 72, 92], [136, 96, 72], [164, 58, 104], [192, 36, 116]].map(([x, y, h], k) =>
+      '<g class="cd" style="--d:' + (k * .18).toFixed(2) + 's"><line x1="' + (x + 7) + '" y1="' + (y - 14) + '" x2="' + (x + 7) + '" y2="' + (y + h + 12) + '"/><rect x="' + x + '" y="' + y + '" width="14" height="' + h + '" rx="3" class="' + (k % 3 === 1 ? 'dk' : '') + '"/></g>').join('') + '</g>' +
+    '<path class="trend" d="M16 196 L64 156 L104 170 L156 104 L200 124 L262 44"/><polygon class="arrowhead" points="268,38 248,42 262,58"/>' +
+    '<g class="net"><line x1="238" y1="150" x2="238" y2="112"/><line x1="238" y1="150" x2="272" y2="130"/><line x1="238" y1="150" x2="272" y2="170"/><line x1="238" y1="150" x2="238" y2="190"/><line x1="238" y1="150" x2="204" y2="170"/><line x1="238" y1="150" x2="204" y2="130"/>' +
+      '<circle cx="238" cy="150" r="13" style="--d:0s"/><circle cx="238" cy="112" r="7" style="--d:.3s"/><circle cx="272" cy="130" r="7" style="--d:.6s"/><circle cx="272" cy="170" r="7" style="--d:.9s"/><circle cx="238" cy="190" r="7" style="--d:1.2s"/><circle cx="204" cy="170" r="7" style="--d:1.5s"/><circle cx="204" cy="130" r="7" style="--d:1.8s"/></g>' +
+    '<g class="coin"><g><circle cx="60" cy="70" r="24"/><text x="60" y="79" text-anchor="middle">$</text></g></g>' +
+    [[110, 30, 0], [20, 110, .5], [150, 20, 1], [300, 200, 1.4], [30, 210, 1.1]].map(([x, y, d]) => '<path class="sp" style="--d:' + d + 's" d="M' + x + ' ' + (y - 8) + ' L' + (x + 2.5) + ' ' + (y - 2.5) + ' L' + (x + 8) + ' ' + y + ' L' + (x + 2.5) + ' ' + (y + 2.5) + ' L' + x + ' ' + (y + 8) + ' L' + (x - 2.5) + ' ' + (y + 2.5) + ' L' + (x - 8) + ' ' + y + ' L' + (x - 2.5) + ' ' + (y - 2.5) + ' Z"/>').join('') +
+    [[90, 200, 0], [140, 215, 1.2], [200, 205, 2.4], [250, 215, 3.4]].map(([x, y, d]) => '<circle class="bub" style="--d:' + d + 's" cx="' + x + '" cy="' + y + '" r="6"/>').join('') + '</svg>';
   if (!store.get('thBanner', 0)) {
     const SL = [
-      ['var(--sell)', 'Learn the strategies', 'Nine core approaches, explained in plain language.', 'Explore', () => showTab('strategies')],
-      ['var(--accent)', 'Know your risk', 'Work out how much you could lose before you trade.', 'Try the calculator', () => { showTab('strategies'); setTimeout(() => { const c = $('calc'); if (c) c.scrollIntoView({ behavior:'smooth' }); }, 60); }],
-      ['color-mix(in srgb,var(--accent) 55%,#000)', 'Save your watchlist', 'Keep your markets in one place, on any device.', user ? 'Open quotes' : 'Get started', () => user ? showTab('quotes') : openAuth()]
+      ['coral', 'Your next trading opportunity.', 'Practice with demo money first, then trade live when you are ready.', 'Trade now', () => showTab('trade')],
+      ['blue', 'Know your risk.', 'Work out how much you could lose before you trade.', 'Learn more', () => { showTab('strategies'); setTimeout(() => { const c = $('calc'); if (c) c.scrollIntoView({ behavior:'smooth' }); }, 60); }],
+      ['violet', 'Fund your account.', 'Deposit with M-Pesa. It reaches your wallet straight away.', user ? 'Add funds' : 'Get started', () => (user ? openWallet('deposit') : openAuth())]
     ];
     const ban = mk('div', 'hm-banner'), tr = mk('div', 'hm-track');
-    SL.forEach(([bg, h, t, c, fn]) => {
-      const sl = mk('div', 'hm-slide'); sl.style.background = bg; sl.insertAdjacentHTML('beforeend', MK);
-      const cta = mk('button', 'hm-cta', c); cta.type = 'button'; cta.onclick = fn; sl.append(mk('h2', '', h), mk('p', '', t), cta); tr.append(sl);
+    SL.forEach(([cls, h, t, c, fn]) => {
+      const sl = mk('div', 'hm-slide ' + cls); sl.insertAdjacentHTML('beforeend', ART()); const cp = mk('div', 'hm-copy');
+      const cta = mk('button', 'hm-cta', c); cta.type = 'button'; cta.onclick = fn; cp.append(mk('h2', '', h), mk('p', '', t), cta); sl.append(cp); tr.append(sl);
     });
     const x = mk('button', 'hm-x'); x.type = 'button'; x.setAttribute('aria-label', 'Close banner'); x.innerHTML = ico(P.x, 14); x.onclick = () => { store.set('thBanner', 1); renderHome(); };
     ban.append(tr, x); el.append(ban);
     const dots = mk('div', 'hm-dots'); SL.forEach((_, i) => dots.append(mk('i', i ? '' : 'on'))); el.append(dots);
     tr.addEventListener('scroll', () => { const i = Math.round(tr.scrollLeft / tr.clientWidth); [...dots.children].forEach((d, j) => d.classList.toggle('on', i === j)); });
+    if (window._bt) clearInterval(window._bt);
+    window._bt = setInterval(() => { if (!document.body.contains(tr)) { clearInterval(window._bt); return; } if (document.hidden || EDITMODE) return; const i = (Math.round(tr.scrollLeft / tr.clientWidth) + 1) % SL.length; tr.scrollTo({ left:i * tr.clientWidth, behavior:'smooth' }); }, 5500);
   }
 
-  /* wallet card */
+  /* the one account: balance and the three money buttons */
   const card = mk('div', 'hm-card'), l1 = mk('div', 'hm-line'), t1 = mk('div');
-  t1.append(mk('b', '', 'My wallet'), mk('span', 'sub', user ? user.email : (sb ? 'Sign in to use your wallet' : 'Accounts coming soon')));
-  const bal = mk('div'); bal.style.textAlign = 'right'; bal.append(mk('b', '', W.balance == null ? '$—' : kes(W.balance)), mk('span', 'sub', 'balance'));
+  t1.append(mk('b', '', 'Tradecoin Account'), mk('span', 'sub', user ? user.email : (samp ? 'member@email.com' : (sb ? 'Sign in to use your account' : 'Accounts coming soon'))));
+  const bal = mk('div'); bal.style.textAlign = 'right'; bal.append(mk('b', 'hm-bal', W.balance == null ? (samp ? '$0.00' : '$—') : kes(W.balance)));
   l1.append(t1, bal); card.append(l1);
-  const l2 = mk('div', 'hm-line'); l2.style.marginTop = '12px'; l2.append(mk('span', 'sub', 'Transactions'));
+  const l2 = mk('div', 'hm-line'); l2.style.marginTop = '14px'; l2.append(mk('span', 'sub', 'Transactions'));
   const vh = mk('button', 'hm-link', 'View history'); vh.type = 'button'; vh.append(icon(P.chev, 14)); vh.onclick = () => openWallet('history'); l2.append(vh); card.append(l2);
   const tiles = mk('div', 'hm-tiles');
-  [['withdraw', 'Withdraw', P.out], ['deposit', 'Add funds', P.inn], ['history', 'History', P.hist]].forEach(([id, label, path]) => {
-    const b = mk('button', 'hm-tile' + (id === 'deposit' ? ' hl' : '')); b.type = 'button'; b.append(icon(path, 22), mk('span', '', label)); b.onclick = () => openWallet(id); tiles.append(b);
+  [['withdraw', 'Withdraw', P.out], ['history', 'History', P.hist], ['deposit', 'Add funds', P.inn]].forEach(([id, label, path]) => {
+    const b = mk('button', 'hm-tile' + (id === 'deposit' ? ' hl' : '')); b.type = 'button'; b.append(icon(path, 28), mk('span', '', label)); b.onclick = () => openWallet(id); tiles.append(b);
   });
   card.append(tiles);
   if (sb && !user) { const g = mk('button', 'primary hm-cta2', 'Create account or sign in'); g.type = 'button'; g.onclick = openAuth; card.append(g); }
   el.append(card);
 
-  /* trading accounts */
-  { const ta = mk('div', 'hm-card'), th = mk('b', '', 'Trading accounts'), sg = mk('div', 'hm-seg');
-    th.style.cssText = 'display:block;font-size:17px;margin-bottom:12px';
+  /* trading accounts (one real account, one demo account) */
+  { const ta = mk('div', 'hm-card'), hd = mk('div', 'hm-line'), th = mk('b', '', 'Trading accounts'), kb = mk('button', 'hm-kebab', '⋮'), sg = mk('div', 'hm-seg');
+    th.style.cssText = 'font-size:21px;font-weight:600'; kb.type = 'button'; kb.setAttribute('aria-label', 'Account options');
+    kb.onclick = () => { const rf = mk('button', 'primary', 'Refresh balances'); rf.type = 'button'; rf.onclick = () => { $('infoDlg').close(); loadWallet(); renderHome(); }; openInfo('Trading accounts', [mk('p', '', 'You have one real account and one demo (practice) account.'), rf]); };
+    hd.style.marginBottom = '14px'; hd.append(th, kb);
     [['real', 'Real'], ['demo', 'Demo']].forEach(([k, label]) => { const b = mk('button', '', label); b.type = 'button'; b.setAttribute('aria-pressed', acctSeg === k); b.onclick = () => { acctSeg = k; renderHome(); }; sg.append(b); });
-    ta.append(th, sg);
+    ta.append(hd, sg);
     const row = mk('button', 'hm-acct'); row.type = 'button';
     const l = mk('div'), r = mk('div', 'r'), tg = mk('div');
     l.append(mk('b', '', acctSeg === 'real' ? 'Tradecoin Live' : 'Tradecoin Demo'));
     tg.append(mk('span', 'hm-tag ' + acctSeg, acctSeg === 'real' ? 'Real' : 'Demo'), mk('span', 'hm-tag gr', 'Chart trading')); l.append(tg);
-    r.textContent = acctSeg === 'real' ? (W.balance == null ? '$—' : kes(W.balance)) : (user ? '…' : '$100.00');
+    r.textContent = acctSeg === 'real' ? (W.balance == null ? (samp ? '$0.00' : '$—') : kes(W.balance)) : (user ? '…' : '$100.00');
     row.append(l, r);
-    row.onclick = () => { if (!user) return openAuth(); try { sessionStorage.setItem('tcm', acctSeg); } catch (x) {} showTab('trade'); };
+    row.onclick = () => { if (!user && !EDITMODE) return openAuth(); try { sessionStorage.setItem('tcm', acctSeg); } catch (x) {} showTab('trade'); };
     ta.append(row);
+    const cr = mk('button', 'hm-create'); cr.type = 'button'; cr.insertAdjacentHTML('beforeend', ico('<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>', 26)); cr.append(mk('span', '', acctSeg === 'real' ? 'Add funds' : 'Practice now'));
+    cr.onclick = () => { if (acctSeg === 'real') { if (!user && !EDITMODE) return openAuth(); openWallet('deposit'); } else { try { sessionStorage.setItem('tcm', 'demo'); } catch (x) {} showTab('trade'); } };
+    ta.append(cr);
     if (acctSeg === 'demo' && user) api('/mk/me?m=demo').then(j => { r.textContent = kes(j.bal); }).catch(() => { r.textContent = '$100.00'; });
     el.append(ta); }
 
-  /* watchlist / strategies */
-  const box = mk('div', 'hm-card'), seg = mk('div', 'hm-seg');
-  [['wl', 'Watchlist'], ['st', 'Strategies']].forEach(([k, label]) => { const b = mk('button', '', label); b.type = 'button'; b.setAttribute('aria-pressed', homeSeg === k); b.onclick = () => { homeSeg = k; renderHome(); }; seg.append(b); });
-  box.append(seg);
-  if (homeSeg === 'wl') {
-    if (wl.length) fillRows(box, wl.slice(0, 6).map(x => x[0])); else box.append(mk('p', 'qnote', 'No saved markets yet. Open Charts, pick a market and tap Add to watchlist.'));
-    if (tabOn('quotes')) { const a = mk('button', 'hm-add', '+ Add markets'); a.type = 'button'; a.onclick = () => showTab('quotes'); box.append(a); }
-  } else {
-    document.querySelectorAll('#strategies .strategy h3').forEach(h => { const b = mk('button', 'hm-item'); b.type = 'button'; b.append(mk('span', '', h.firstChild.textContent), icon(P.chev, 16)); b.onclick = () => showTab('strategies'); box.append(b); });
-    if (tabOn('strategies')) { const a = mk('button', 'hm-add', 'Open strategies'); a.type = 'button'; a.onclick = () => showTab('strategies'); box.append(a); }
-  }
-  el.append(box);
   el.append(helpBox());
   const n = mk('p', 'qnote'); n.append('Trade responsibly. For adults (18+). You can lose money. Read the '); const lk = mk('a', '', 'Risk Disclosure'); lk.href = 'risk-disclosure.html'; n.append(lk, '.'); el.append(n);
   updateRows();
