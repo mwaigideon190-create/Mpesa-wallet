@@ -458,7 +458,7 @@ body[data-tab="home"] > header { display:none; } body[data-tab="home"] .wrap { p
 
   </main>
 
-<footer>Trade responsibly. Trade coin is for adults (18+). You can lose money.<nav class="legal"><a href="privacy.html">Privacy Policy</a><a href="terms.html">Terms of Use</a><a href="risk-disclosure.html">Risk Disclosure</a><a href="refund-policy.html">Refund Policy</a><a href="tel:+254143205108">Contact agent: 0143 205 108</a></nav></footer>
+<footer>Trade responsibly. Trade coin is for adults (18+). You can lose money.<nav class="legal"><a href="privacy.html">Privacy Policy</a><a href="terms.html">Terms of Use</a><a href="risk-disclosure.html">Risk Disclosure</a><a href="refund-policy.html">Refund Policy</a><a href="tel:+1235092087">Contact agent: +123 509 2087</a></nav></footer>
 
 <div id="inst" class="inst" role="dialog" aria-modal="true" aria-labelledby="instName" hidden>
  <div class="in-in">
@@ -736,7 +736,7 @@ function calc(){
 
 /* Accounts (Supabase). Fill these two values from Project Settings > API. */
 let API_BASE = location.origin;   // accounts and wallet run on this site's own server
-const AGENT_PHONE = '0143205108', AGENT_WA = '254143205108';
+const AGENT_PHONE = '+1235092087', AGENT_WA = '1235092087';
 const SUPABASE_URL = '';
 const SUPABASE_ANON_KEY = '';
 let sb = null, user = null, mode = 'signup';
@@ -786,7 +786,7 @@ addEventListener('load', initAuth);
 $('authBtn').addEventListener('click', () => { if (user) signOut(); else openAuth(); });
 $('authClose').addEventListener('click', () => dlg.close());
 $('authSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setMode(b.dataset.m); });
-$('forgotBtn').addEventListener('click', () => say('To reset your password, call or WhatsApp our agent on 0143 205 108.'));
+$('forgotBtn').addEventListener('click', () => say('To reset your password, call or WhatsApp our agent on +123 509 2087.'));
 $('authForm').addEventListener('submit', async e => {
   e.preventDefault();
   const email = $('a-email').value.trim(), pass = $('a-pass').value, go = $('authGo');
@@ -909,8 +909,8 @@ async function loadWallet(){
   renderHome();
 }
 function helpBox(){
-  const d = mkx('div', 'help'); d.append('Need help? Talk to our agent on 0143 205 108. We will never ask for your M-Pesa PIN or any code, even by phone or WhatsApp.', document.createElement('br'));
-  const a = mkx('a', '', 'Call agent'); a.href = 'tel:+254' + AGENT_PHONE.slice(1);
+  const d = mkx('div', 'help'); d.append('Need help? Talk to our agent on +123 509 2087. We will never ask for your M-Pesa PIN or any code, even by phone or WhatsApp.', document.createElement('br'));
+  const a = mkx('a', '', 'Call agent'); a.href = 'tel:' + AGENT_PHONE;
   const w = mkx('a', '', 'WhatsApp'); w.href = 'https://wa.me/' + AGENT_WA; w.target = '_blank'; w.rel = 'noopener';
   d.append(a, w); return d;
 }
@@ -1474,7 +1474,7 @@ function chart(cv,feed,mode,L){
 
 let SEQ=[1.2,1.27,1.33,1.4,1.47,1.53,1.6,1.57,1.53,1.5,1.63,1.77,1.9,2.03,2.17,2.3,2.2,2.1,2.0,2.33,2.67,3.0,2.83,2.67,2.5,2.53,2.57,2.6,2.47,2.33,2.2,2.4,2.6,2.8,2.67,2.53,2.4,2.67,2.93,3.2,3.1,3.0,2.9,3.13,3.37,3.6,3.5,3.4,3.3,3.53,3.77,4.0,3.9,3.8,3.7,3.93,4.17,4.4,4.3,4.2,4.1,4.3,4.5,4.7,4.8,4.9,5.0],SN=SEQ.length,FEE=.5;
 fetch('/game/sequence',{cache:'no-store'}).then(r=>r.json()).then(j=>{if(Array.isArray(j.seq)&&j.seq.length>=9){SEQ=j.seq;SN=SEQ.length}}).catch(()=>{});
-const S={st:null,me:null,since:-1,timer:null,t0:0,off:0,mode:'line',err:'',busy:false,dur:30};
+const S={st:null,me:null,since:-1,timer:null,t0:0,off:0,mode:'candles',err:'',busy:false,dur:30};
 const getM=()=>{try{return sessionStorage.getItem('tcm')||''}catch(e){return ''}};
 function choose(){if(document.getElementById('tcchoose'))return;const o=document.createElement('div');o.id='tcchoose';
   o.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px';
