@@ -283,6 +283,7 @@
   .tcx-ai{background:#2b2410;border:1px solid #7a5d10;color:#ffd98a;border-radius:8px;padding:8px 10px;margin:8px 0;font-size:13px}
   .tcx-val{display:flex;justify-content:space-between;align-items:flex-end;gap:8px;margin:6px 0}.tcx-val b{display:block;font-size:26px;font-variant-numeric:tabular-nums}.tcx-val .r{text-align:right}.tcx-val .r b{font-size:18px}
   .tcx canvas{width:calc(100% + 32px);height:300px;display:block;border-radius:0;margin:6px -16px}
+  .tcx.tcfull{position:fixed;inset:0;z-index:9990;overflow-y:auto;background:#0b0c0e;margin:0;border-radius:0;padding:max(8px,env(safe-area-inset-top)) 16px 24px;border:0}
   .tcx-tool{display:flex;gap:6px;align-items:center;overflow-x:auto;white-space:nowrap;padding:4px 0 6px;-webkit-overflow-scrolling:touch}.tcx-tool button{flex:0 0 auto;padding:6px 12px;border-radius:999px}.tcx-gap{flex:0 0 10px}
   .tcx-net{font-size:18px;font-weight:700;margin:8px 0 2px}
   .tcx-pos{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:6px 0;font-size:13px;font-variant-numeric:tabular-nums}.tcx-done{font-size:12.5px;margin:3px 0}
@@ -523,7 +524,7 @@ body[data-tab="home"] > header { display:none; } body[data-tab="home"] .wrap { p
     <button type="button" data-m="signin" aria-pressed="false">Sign in</button>
   </div>
   <form id="authForm" novalidate>
-    <label id="emailRow">Email<input id="a-email" type="email" autocomplete="email" required></label>
+    <label id="emailRow">Email<input id="a-email" type="email" autocomplete="username" required></label>
     <label id="phoneRow" hidden>M-Pesa phone number (withdrawals are paid here)<input id="a-phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="07XX XXX XXX"></label>
     <label>Password (at least 8 characters)<input id="a-pass" type="password" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" minlength="8" required></label>
     <label class="consent" id="consentRow"><input id="a-consent" type="checkbox"><span>I agree to the <a href="terms.html" target="_blank" rel="noopener">Terms</a> and <a href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a>, and to my email and watchlist being stored to run my account.</span></label>
@@ -797,7 +798,9 @@ $('authForm').addEventListener('submit', async e => {
   try {
     if (mode === 'signup') await api('/auth/register', 'POST', { email, password:pass, phone:$('a-phone').value });
     const j = await api('/auth/login', 'POST', { email, password:pass });
-    saveToken(j.token); dlg.close(); $('authForm').reset(); setUser({ email, id:email });
+    saveToken(j.token);
+    if (window.PasswordCredential) { try { await navigator.credentials.store(new PasswordCredential({ id:email, password:pass, name:email })); } catch (x) {} } // ask the phone to remember this email and password together
+    dlg.close(); $('authForm').reset(); setUser({ email, id:email });
   } catch (err) { say(err.message); }
   go.disabled = false;
 });
@@ -952,7 +955,7 @@ async function loadWallet(){
   try {
     const [w, t] = await Promise.all([api('/wallet'), api('/wallet/transactions')]);
     const KIND = { topup:'deposit', agent_in:'deposit', withdraw:'withdrawal', agent_out:'withdrawal', transfer_in:'transfer received', transfer_out:'transfer sent', dev_seed:'test credit', game_stake:'Tradecoin bet', chart_open:'Chart trade opened', chart_close:'Chart trade closed', game_win:'Tradecoin win', game_refund:'Tradecoin refund' }, STX = { success:'completed' };
-    RAWTX = t; W = { balance:w.balance_usd, payout_phone:w.phone_masked, limits:{ minAmount:w.min_usd }, rate:w,
+    RAWTX = t; W = { minWd:w.min_withdraw_usd || 50, balance:w.balance_usd, payout_phone:w.phone_masked, limits:{ minAmount:w.min_usd }, rate:w,
       tx:t.map(x => ({ id:x.id, kind:KIND[x.kind] || x.kind, amount:x.amount, kes:x.kes, receipt:(x.kind === 'withdraw' || x.kind === 'topup') ? x.receipt : null, status:(x.kind === 'withdraw' && x.status === 'failed') ? 'returned' : (STX[x.status] || x.status), created_at:String(x.created_at).replace(' ', 'T') + 'Z' })) };
   } catch (e) {}
   renderHome();
@@ -1008,12 +1011,13 @@ function depositFlow(body){
   };
 }
 function withdrawFlow(body){
-  const lim = W.limits || {}, R = W.rate || {}, amt = field('Amount (USD)', 'number', { min:lim.minAmount || 2, step:'any', inputMode:'decimal' }), pw = field('Confirm your password', 'password', { autocomplete:'current-password' });
+  const lim = W.limits || {}, R = W.rate || {}, amt = field('Amount (USD)', 'number', { min:W.minWd || 50, step:'any', inputMode:'decimal' }), pw = field('Confirm your password', 'password', { autocomplete:'current-password' });
   const est = mkx('p', 'info'), go = mkx('button', 'primary', 'Withdraw to M-Pesa'), msg = mkx('div', 'msg'); go.type = 'button';
   const upd = () => { const v = Number(amt.i.value); est.textContent = v > 0 && R.sell_kes ? 'You will receive about KES ' + Math.floor(v * R.sell_kes).toLocaleString() + ' (KES ' + R.sell_kes.toFixed(2) + ' per $1).' : 'Enter an amount in dollars. You receive KES.'; };
   amt.i.oninput = upd; upd();
-  body.append(mkx('p', 'info', 'Withdrawals are paid only to your registered number ' + (W.payout_phone || '') + '. Available: ' + (W.balance == null ? '—' : kes(W.balance)) + '.'), amt.l, est, pw.l, go, msg);
+  body.append(mkx('p', 'info', 'Withdrawals are paid only to your registered number ' + (W.payout_phone || '') + '. Available: ' + (W.balance == null ? '—' : kes(W.balance)) + '. Minimum withdrawal: $' + (W.minWd || 50) + '.'), amt.l, est, pw.l, go, msg);
   go.onclick = async () => {
+    if (!(Number(amt.i.value) >= (W.minWd || 50))) { sayTo(msg, 'The minimum withdrawal is $' + (W.minWd || 50) + '.'); return; }
     go.disabled = true; sayTo(msg, '');
     try { const r = await api('/wallet/withdraw', 'POST', { usd:Number(amt.i.value), password:pw.i.value }); sayTo(msg, 'Withdrawal requested. It is waiting for approval. Your money is held safely and is sent to M-Pesa once it is approved. You can follow it in History.', true); go.hidden = true; loadWallet(); }
     catch (e) { sayTo(msg, e.message); go.disabled = false; }
@@ -1051,7 +1055,27 @@ function openProfile(){
   const st = mk('button', '', 'Settings'); st.type = 'button'; st.onclick = () => { $('infoDlg').close(); $('setBtn').click(); };
   const so = mk('button', 'primary', 'Sign out'); so.type = 'button'; so.onclick = () => { $('infoDlg').close(); signOut(); };
   const since = user.created_at ? new Date(user.created_at).toLocaleDateString(undefined, { year:'numeric', month:'short', day:'numeric' }) : '';
-  openInfo('Your account', [mk('div', '', 'Email: ' + user.email), mk('div', '', 'Member since: ' + (since || '—')), st, so]);
+  /* change password: the person does it himself with the old password */
+  const cp = mk('div'); cp.style.cssText = 'margin:14px 0;display:grid;gap:8px';
+  const fld = (ph, ac) => { const i = mk('input'); i.type = 'password'; i.placeholder = ph; i.autocomplete = ac; i.setAttribute('autocapitalize', 'off'); i.setAttribute('autocorrect', 'off'); i.spellcheck = false; i.style.cssText = 'width:100%;padding:12px;border-radius:8px;border:1px solid var(--line, #444);background:transparent;color:inherit;font-size:16px'; return i; };
+  const pOld = fld('Old password', 'current-password'), pNew = fld('New password (8+ characters)', 'new-password'), pNew2 = fld('Repeat new password', 'new-password');
+  const cpMsg = mk('div', 'info'); cpMsg.setAttribute('role', 'status');
+  const cpBtn = mk('button', 'primary', 'Change password'); cpBtn.type = 'button';
+  cpBtn.onclick = async () => {
+    cpMsg.textContent = '';
+    if (!pOld.value) { cpMsg.textContent = 'Enter your old password.'; return; }
+    if (pNew.value.length < 8) { cpMsg.textContent = 'The new password must be at least 8 characters.'; return; }
+    if (pNew.value !== pNew2.value) { cpMsg.textContent = 'The two new passwords do not match.'; return; }
+    cpBtn.disabled = true;
+    try {
+      await api('/auth/change-password', 'POST', { old_password:pOld.value, new_password:pNew.value });
+      if (window.PasswordCredential) { try { await navigator.credentials.store(new PasswordCredential({ id:user.email, password:pNew.value, name:user.email })); } catch (x) {} }
+      pOld.value = pNew.value = pNew2.value = ''; cpMsg.textContent = 'Password changed. Use the new password next time you sign in.';
+    } catch (err) { cpMsg.textContent = err.message; }
+    cpBtn.disabled = false;
+  };
+  cp.append(mk('b', '', 'Change password'), pOld, pNew, pNew2, cpBtn, cpMsg);
+  openInfo('Your account', [mk('div', '', 'Email: ' + user.email), mk('div', '', 'Member since: ' + (since || '—')), cp, st, so]);
 }
 function buildNav(){
   const n = $('bnav'); n.innerHTML = '';
@@ -1478,8 +1502,10 @@ function updTrade(){
 }
 /* ===== Chart trading (demo or real), added ===== */
 const TC=(()=>{
-const TOT=42,FUTC=15,PASTC=TOT-FUTC,UP='#2ea84f',DN='#d6403f';let SH=0,PER=3;
+const TOT=100,FUTC=20,PASTC=TOT-FUTC,UP='#26a69a',DN='#ef5350';let SH=0,PER=3;
 const usd=n=>'$'+Number(n).toFixed(2);
+const p5=n=>Number(n).toFixed(5);
+const fmtDur=s=>s<90?s+'s':s<5400?Math.round(s/60)+'m':(Math.round(s/360)/10)+'h';
 function Feed(){const f={a:[],H:[],L:[],TB:0,
   push(v,hi,lo){f.a.push(v);f.H.push(Math.max(v,hi==null?v:hi));f.L.push(Math.min(v,lo==null?v:lo));if(f.a.length>10080){f.a.splice(0,2520);f.H.splice(0,2520);f.L.splice(0,2520);f.TB+=2520}}, // 2520 is divisible by every candle time from 1 to 10
   n(){return f.TB+f.a.length},c0(){return f.TB/PER},count(){return Math.ceil(f.n()/PER)-f.c0()},done(){return Math.floor(f.n()/PER)},
@@ -1489,7 +1515,7 @@ function Feed(){const f={a:[],H:[],L:[],TB:0,
 const mf=Feed();
 function tag(g,txt,x,y,bg,right,fg){g.font='600 11px system-ui,sans-serif';const w=g.measureText(txt).width+10;const x0=right?Math.max(2,x-w):x;g.fillStyle=bg;g.beginPath();g.roundRect?g.roundRect(x0,y-9,w,18,4):g.rect(x0,y-9,w,18);g.fill();g.fillStyle=fg||'#fff';g.fillText(txt,x0+5,y+4)}
 function chart(cv,feed,mode,L){
-  const d=devicePixelRatio||1,w=cv.clientWidth;if(!w)return;const h=Math.round(Math.max(400,innerHeight*.6));cv.style.height=h+'px';cv.style.touchAction='pan-y';cv.width=w*d;cv.height=h*d;
+  const d=devicePixelRatio||1,w=cv.clientWidth;if(!w)return;const full=!!cv.closest('.tcfull'),h=Math.round(full?Math.max(360,innerHeight-350):Math.max(400,innerHeight*.6));cv.style.height=h+'px';cv.style.touchAction='pan-y';cv.width=w*d;cv.height=h*d;
   const g=cv.getContext('2d');g.scale(d,d);const css=getComputedStyle(document.documentElement),C=k=>({'--acc':'#3b82f6','--sell':'#e0a030','--onsell':'#111'}[k]||'#888');
   const up=UP,dn=DN,ac=C('--acc'),sl=C('--sell'),os=C('--onsell'),mu='#8b8f98',cw=w-62,AX=22,ph=h-16-AX;
   g.fillStyle='#17181a';g.fillRect(0,0,w,h);
@@ -1500,15 +1526,15 @@ function chart(cv,feed,mode,L){
   let hi=Math.max(...p.map(x=>x.h),...ex),lo=Math.min(...p.map(x=>x.l),...ex);const pad=(hi-lo)*.1||.5;hi+=pad;lo=Math.max(0,lo-pad);
   const X=i=>8+(cw-16)*(i+off+.5)/TOT,Y=v=>8+ph*(hi-v)/(hi-lo),line=(v,col,dash,wd)=>{g.strokeStyle=col;g.lineWidth=wd||1.2;g.setLineDash(dash);g.beginPath();g.moveTo(0,Y(v));g.lineTo(w,Y(v));g.stroke();g.setLineDash([])};
   // faint grid and a time axis (a label every 30 seconds)
-  g.lineWidth=1;g.strokeStyle='rgba(255,255,255,.07)';for(let k=0;k<=4;k++){const y=Math.round(8+ph*k/4)+.5;g.beginPath();g.moveTo(0,y);g.lineTo(w,y);g.stroke()}
-  g.font='600 10px system-ui,sans-serif';g.fillStyle='#8b8f98';for(let k=0;k<=4;k++){const y=8+ph*k/4;g.fillText(usd(hi-(hi-lo)*k/4),cw+4,Math.min(8+ph-2,Math.max(12,y+4)))}
+  g.lineWidth=1;g.strokeStyle='rgba(255,255,255,.14)';g.setLineDash([3,3]);for(let k=0;k<=7;k++){const y=Math.round(8+ph*k/7)+.5;g.beginPath();g.moveTo(0,y);g.lineTo(w,y);g.stroke()}g.setLineDash([]);
+  g.font='600 10px system-ui,sans-serif';g.fillStyle='#8b8f98';for(let k=0;k<=7;k++){const y=8+ph*k/7;g.fillText(p5(hi-(hi-lo)*k/7),cw+4,Math.min(8+ph-2,Math.max(12,y+4)))}
   const t0=Date.now(),T=gi=>t0-(n-1-gi)*PER*1000,iv=[5,10,15,30,60,120,300,600,1200,3600].find(x=>x/PER*(cw-16)/TOT>=62)||3600,pd=n=>String(n).padStart(2,'0');
   g.font='600 10px system-ui,sans-serif';g.textAlign='center';
-  p.forEach((x,i)=>{const gi=si+i;if(gi>0&&Math.floor(T(gi)/(iv*1000))>Math.floor(T(gi-1)/(iv*1000))){const xx=Math.round(X(i))+.5,dt=new Date(T(gi));g.strokeStyle='rgba(255,255,255,.07)';g.beginPath();g.moveTo(xx,8);g.lineTo(xx,8+ph);g.stroke();g.fillStyle=mu;g.fillText(pd(dt.getHours())+':'+pd(dt.getMinutes())+(iv<60?':'+pd(dt.getSeconds()):''),xx,h-7)}});
+  p.forEach((x,i)=>{const gi=si+i;if(gi>0&&Math.floor(T(gi)/(iv*1000))>Math.floor(T(gi-1)/(iv*1000))){const xx=Math.round(X(i))+.5,dt=new Date(T(gi));g.strokeStyle='rgba(255,255,255,.14)';g.setLineDash([3,3]);g.beginPath();g.moveTo(xx,8);g.lineTo(xx,8+ph);g.stroke();g.setLineDash([]);g.fillStyle=mu;g.fillText(pd(dt.getHours())+':'+pd(dt.getMinutes())+(iv<60?':'+pd(dt.getSeconds()):''),xx,h-7)}});
   g.textAlign='left';
   if(mode==='line'){g.beginPath();p.forEach((x,i)=>i?g.lineTo(X(i),Y(x.c)):g.moveTo(X(i),Y(x.c)));g.strokeStyle='#5b8cff';g.lineWidth=2;g.stroke();g.lineTo(X(p.length-1),8+ph);g.lineTo(X(0),8+ph);g.closePath();g.fillStyle='rgba(91,140,255,.12)';g.fill()}
-  else{const bw=Math.max(3,(cw-16)/TOT*.8);p.forEach((x,i)=>{const col=x.c>=x.o?up:dn;g.strokeStyle=col;g.lineWidth=1.2;g.beginPath();g.moveTo(X(i),Y(x.h));g.lineTo(X(i),Y(x.l));g.stroke();g.fillStyle=col;g.fillRect(X(i)-bw/2,Math.min(Y(x.o),Y(x.c)),bw,Math.max(2,Math.abs(Y(x.o)-Y(x.c))))})}
-  lines.forEach(l=>{const buy=l.dir>0,bc=buy?ac:sl;line(l.p,bc,[6,4]);tag(g,(buy?'Buy ':'Sell ')+usd(l.p),4,Math.min(8+ph-4,Math.max(12,Y(l.p)+(buy?-11:11))),bc,false,buy?'#fff':os)});
+  else{const bw=Math.max(1.8,(cw-16)/TOT*.72);p.forEach((x,i)=>{const col=x.c>=x.o?up:dn;g.strokeStyle=col;g.lineWidth=1.2;g.beginPath();g.moveTo(X(i),Y(x.h));g.lineTo(X(i),Y(x.l));g.stroke();g.fillStyle=col;g.fillRect(X(i)-bw/2,Math.min(Y(x.o),Y(x.c)),bw,Math.max(2,Math.abs(Y(x.o)-Y(x.c))))})}
+  lines.forEach(l=>{const buy=l.dir>0,bc=buy?ac:sl;line(l.p,bc,[6,4]);tag(g,(buy?'Buy ':'Sell ')+p5(l.p),4,Math.min(8+ph-4,Math.max(12,Y(l.p)+(buy?-11:11))),bc,false,buy?'#fff':os)});
   // trade dots: green dot + up arrow = Buy, red dot + down arrow = Sell, bigger dot = bigger stake
   marks.forEach(({m,j})=>{const x=X(j),y=Y(m.p),buy=m.dir>0,col=buy?up:dn,r=Math.min(14,2.5+2.5*Math.sqrt(m.stake/.4)),sg=buy?-1:1,y1=y+sg*(r+14);
     g.strokeStyle=col;g.fillStyle=col;g.lineWidth=2;g.beginPath();g.moveTo(x,y+sg*r);g.lineTo(x,y1);g.stroke();
@@ -1517,16 +1543,16 @@ function chart(cv,feed,mode,L){
     g.fillStyle=mu;g.font='600 9px system-ui,sans-serif';g.fillText('A'+m.acct,x+r+2,y+3)});
   futs.forEach((R,i)=>{const k=feed.k(),dx=(k+L.sub+R-PER/2)/PER,xf=Math.min(cw-4,8+(cw-16)*(PASTC-1+dx+.5)/TOT);
     g.strokeStyle=sl;g.lineWidth=1.5;g.setLineDash([5,4]);g.beginPath();g.moveTo(xf,0);g.lineTo(xf,8+ph);g.stroke();g.setLineDash([]);
-    tag(g,'Closes in '+Math.ceil(R)+'s',xf,12+Math.min(i,6)*20,sl,true,os)});
+    tag(g,'Closes in '+fmtDur(Math.ceil(R)),xf,12+Math.min(i,6)*20,sl,true,os)});
   const last=p[p.length-1],lcol=last.c>=last.o?up:dn;
-  if(live){line(last.c,lcol,[3,3],1);tag(g,usd(last.c),cw+2,Math.min(8+ph-2,Math.max(10,Y(last.c))),lcol)}
-  else{line(L.now,'#cfcfcf',[3,3],1);tag(g,'Now '+usd(L.now),w-2,Math.min(8+ph-2,Math.max(10,Y(L.now))),'#5b6170',true);tag(g,'History · '+(SH*PER)+'s back',4,12,'#3a3b3f')}
+  if(live){line(last.c,lcol,[3,3],1);const ly=Math.min(8+ph-22,Math.max(10,Y(last.c)));tag(g,p5(last.c),cw+2,ly,lcol);tag(g,'00:0'+Math.max(0,PER-feed.k()),cw+2,ly+19,'#37474f')}
+  else{line(L.now,'#cfcfcf',[3,3],1);tag(g,'Now '+p5(L.now),w-2,Math.min(8+ph-2,Math.max(10,Y(L.now))),'#5b6170',true);tag(g,'History · '+(SH*PER)+'s back',4,12,'#3a3b3f')}
   if(L.status)tag(g,L.status,4,live?12:34,'#b7791f')
 }
 
-let SEQ=[1.2,1.27,1.33,1.4,1.47,1.53,1.6,1.57,1.53,1.5,1.63,1.77,1.9,2.03,2.17,2.3,2.2,2.1,2.0,2.33,2.67,3.0,2.83,2.67,2.5,2.53,2.57,2.6,2.47,2.33,2.2,2.4,2.6,2.8,2.67,2.53,2.4,2.67,2.93,3.2,3.1,3.0,2.9,3.13,3.37,3.6,3.5,3.4,3.3,3.53,3.77,4.0,3.9,3.8,3.7,3.93,4.17,4.4,4.3,4.2,4.1,4.3,4.5,4.7,4.8,4.9,5.0],SN=SEQ.length,FEE=.5;
+let SEQ=[1.2,1.27,1.33,1.4,1.47,1.53,1.6,1.57,1.53,1.5,1.63,1.77,1.9,2.03,2.17,2.3,2.2,2.1,2.0,2.33,2.67,3.0,2.83,2.67,2.5,2.53,2.57,2.6,2.47,2.33,2.2,2.4,2.6,2.8,2.67,2.53,2.4,2.67,2.93,3.2,3.1,3.0,2.9,3.13,3.37,3.6,3.5,3.4,3.3,3.53,3.77,4.0,3.9,3.8,3.7,3.93,4.17,4.4,4.3,4.2,4.1,4.3,4.5,4.7,4.8,4.9,5.0],SN=SEQ.length,FEE=.05;
 fetch('/game/sequence',{cache:'no-store'}).then(r=>r.json()).then(j=>{if(Array.isArray(j.seq)&&j.seq.length>=9){SEQ=j.seq;SN=SEQ.length}}).catch(()=>{});
-const S={st:null,me:null,since:-1,timer:null,t0:0,off:0,mode:'candles',err:'',busy:false,dur:30};
+const S={st:null,me:null,since:-1,timer:null,t0:0,off:0,mode:'candles',err:'',busy:false,dur:180};
 const getM=()=>{try{return sessionStorage.getItem('tcm')||'demo'}catch(e){return 'demo'}};
 function choose(){if(document.getElementById('tcchoose'))return;const o=document.createElement('div');o.id='tcchoose';
   o.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px';
@@ -1534,7 +1560,7 @@ function choose(){if(document.getElementById('tcchoose'))return;const o=document
   o.onclick=e=>{const b=e.target.closest('button[data-m]');if(!b)return;try{sessionStorage.setItem('tcm',b.dataset.m)}catch(x){}o.remove();if(window.renderTrade)renderTrade();if(window.renderHome)renderHome()};document.body.append(o)}
 async function poll(){const m=getM();if(!m)return;try{const j=await api('/mk/feed?m='+m+'&since='+S.since);
   if(j.full){mf.a=j.a;mf.H=j.H;mf.L=j.L;mf.TB=j.TB}else for(let i=0;i<j.a.length;i++)mf.push(j.a[i],j.H[i],j.L[i]);
-  S.since=j.n;S.st=j.st;S.t0=Date.now()}catch(e){}}
+  S.since=j.n;S.st=j.st;S.t0=Date.now();if(j.st&&typeof j.st.fee==='number'){FEE=j.st.fee;document.querySelectorAll('.tcfee').forEach(e=>{e.textContent=Math.round(FEE*1000)/10})}}catch(e){}}
 async function pollMe(){const m=getM();if(!m)return;try{const j=await api('/mk/me?m='+m);S.me=j;S.off=j.now-Date.now()}catch(e){}}
 function mount(el){clearInterval(S.timer);S.since=-1;mf.a=[];mf.H=[];mf.L=[];mf.TB=0;S.me=null;S.st=null;
   if(!getM()){choose();return}
@@ -1544,14 +1570,14 @@ function mount(el){clearInterval(S.timer);S.since=-1;mf.a=[];mf.H=[];mf.L=[];mf.
    '<div class="tcx-badge '+(real?'real':'demo')+'"><span>'+(real?'LIVE':'DEMO')+'</span><small class="tcw"></small></div>'+
    '<div class="tcx-ai tcai" hidden>AI market control is on. It moves the price against the side with more open trades, and the price then keeps going that way (pullbacks are at most 0.81%).</div>'+
    '<div class="tcx-val"><div><span class="hint">Tradecoin value</span><b class="tcv">—</b></div><div class="r"><span class="hint">'+(real?'Live':'Demo')+' wallet</span><b class="tcb">—</b></div></div><p class="hint tcs"></p>'+
-   '<canvas></canvas><div class="tcx-tool">'+chips('data-c',[1,2,3,4,5,6,7,8,9,10],n=>n+'s')+'<span class="tcx-gap"></span><button type="button" class="tcold">◀ Older</button><button type="button" class="tcnew">Newer ▶</button><button type="button" class="tclive">Live</button></div><p class="hint" style="margin:2px 0 6px">Drag the chart sideways to view history.</p><div class="tcx-net tcnet"></div><div class="tcl"></div>'+
-   '<div class="tcx-sec"><div class="hint">Close by itself after</div><div class="tcx-chips">'+chips('data-d',[10,20,30,40,50,60,70,80,90],n=>n+'s')+'</div>'+
+   '<canvas></canvas><div class="tcx-tool">'+chips('data-c',[1,2,3,4,5,6,7,8,9,10],n=>n+'s')+'<span class="tcx-gap"></span><button type="button" class="tcold">◀ Older</button><button type="button" class="tcnew">Newer ▶</button><button type="button" class="tclive">Live</button><button type="button" class="tcfs">Full screen</button></div><p class="hint" style="margin:2px 0 6px">Drag the chart sideways to view history.</p><div class="tcx-net tcnet"></div><div class="tcl"></div>'+
+   '<div class="tcx-sec"><div class="hint">Trade length (you can also close it yourself at any time)</div><div class="tcx-chips">'+chips('data-d',[30,60,180,300,900,1800,3600],n=>fmtDur(n))+'</div><input class="tcdur" type="number" inputmode="numeric" min="1" max="1440" step="1" placeholder="Or type your own length in minutes" style="width:100%;margin-top:8px;padding:10px;border-radius:8px;border:1px solid #555;background:transparent;color:inherit;font-size:15px">'+
    '<div class="tcx-bar"><button type="button" class="sell tcsell"><span>Sell</span><b class="tcpx">—</b></button><input class="tci" type="number" inputmode="decimal" step="any" min="0.5" max="60" value="0.5" aria-label="Stake in dollars"><button type="button" class="buy tcbuy"><span>Buy</span><b class="tcpx">—</b></button></div>'+
-   (real?'<label class="tcx-ok"><input type="checkbox" class="tcok"><span>I am 18 or older. I understand this is a game of chance, the admin controls the price, most trades lose and I can lose my whole stake.</span></label>':'')+
+   (real?'<label class="tcx-ok"><input type="checkbox" class="tcok"><span>I am 18 or older. I understand this is a game of chance on a simulated Tradecoin price, most trades lose, and I can lose money up to my whole balance.</span></label>':'')+
    (real?'':'<div class="tcx-chips"><button type="button" class="tcrefresh">Refresh demo $100</button></div>')+'<div class="msg tcmsg"></div></div>'+
    '<div class="tcx-sec"><div class="tcx-top"><h3>Today</h3></div><div class="tcx-lh"><span>LOW</span><span>HIGH</span></div><div class="tcx-rng"><i class="tcmk"></i></div><div class="tcx-vals"><span class="tclo">—</span><span class="tchi">—</span></div></div>'+
    '<div class="tcx-sec tcsent" hidden><div class="tcx-top"><h3>Market sentiment</h3></div><div class="tcx-sbar"><i></i></div><div class="tcx-lh"><span class="tcsp"></span><span class="tcbp"></span></div><div class="tcx-lh"><span>Sellers</span><span>Buyers</span></div></div>'+
-   '<p class="hint" style="margin-top:12px">'+(real?'Live account: stakes come from your real wallet. ':'Demo account: $100 of practice money, nothing real. ')+'The multiplier steps up while the trade runs and multiplies your stake. A Buy (value above its line) or Sell (value below) wins that amount, otherwise you lose it. The result is added to or deducted from your balance when the trade closes. A loss can be more than your stake but never more than your balance. A 50% commission is added to the stake. Your stake is held while the trade is open and returned when it closes, and the result is moved automatically between the accounts. This is a game of chance, not a real market: the admin controls the price. Once a trend starts it keeps its direction: an uptrend keeps rising and a downtrend keeps falling, with a pullback of at most 0.81%.</p>'+
+   '<p class="hint" style="margin-top:12px">'+(real?'Live account: stakes come from your real wallet. ':'Demo account: $100 of practice money, nothing real. ')+'The multiplier steps up while the trade runs and multiplies your stake. A Buy (value above its line) or Sell (value below) wins that amount, otherwise you lose it. The result is added to or deducted from your balance when the trade closes. A loss can be more than your stake but never more than your balance. A commission of <span class="tcfee">5</span>% is added to the stake. Your stake is held while the trade is open and returned when it closes, and the result is moved automatically between the accounts. This is a game of chance on a simulated Tradecoin price, not a real market. The price moves on its own, to 5 decimal places: it does not react to any trades, and neither the admin nor the house can steer it. You choose how long each trade lasts, from 10 seconds to 24 hours, and you can close it yourself at any time.</p>'+
    (window.TEST_MODE?'<div class="tcx-chips"><button type="button" class="tcfund">+ $5 test deposit (test only)</button><button type="button" class="tcreset">Reset demo wallet to $100</button></div>':'');
   const q=s=>card.querySelector(s),qa=s=>[...card.querySelectorAll(s)],cv=q('canvas'),msg=q('.tcmsg');
   q('.tcm').textContent=(real?'Live':'Demo')+' ▾';q('.tcm').onclick=choose;
@@ -1566,17 +1592,19 @@ function mount(el){clearInterval(S.timer);S.since=-1;mf.a=[];mf.H=[];mf.L=[];mf.
   qa('[data-k]').forEach(b=>b.onclick=()=>{S.mode=b.dataset.k;ui()});
   qa('[data-c]').forEach(b=>b.onclick=()=>{PER=+b.dataset.c;SH=0;S.lc=null;ui()});
   qa('[data-d]').forEach(b=>b.onclick=()=>{S.dur=+b.dataset.d;ui()});
+  {const fs=q('.tcfs');if(fs)fs.onclick=()=>{const on=card.classList.toggle('tcfull');fs.textContent=on?'Exit full screen':'Full screen';document.body.style.overflow=on?'hidden':'';if(on)card.scrollTop=0;ui()}}
+  {const cd=q('.tcdur');if(cd)cd.onchange=()=>{const m=Math.round(Number(cd.value));if(m>=1&&m<=1440){S.dur=m*60;S.err='';ui()}else{S.err='Choose a length from 1 to 1440 minutes (24 hours).';ui()}}}
   if(window.TEST_MODE){q('.tcfund').onclick=async()=>{try{S.me=await api('/mk/test','POST',{act:'fund',m:getM()})}catch(e){}ui()};q('.tcreset').onclick=async()=>{try{S.me=await api('/mk/test','POST',{act:'reset',m:getM()})}catch(e){}ui()}}
   const tm=t=>(Date.now()+S.off-t.start)/1000,mult=t=>SEQ[Math.min(SN-1,Math.floor(Math.max(0,tm(t))*3))];
   const pl=t=>{const v=S.st?S.st.v:t.entry,val=t.stake*mult(t);return t.dir*(v-t.entry)>=0?val:-Math.min(val,t.stake+(S.me?S.me.bal:0))};
   const open=()=>S.me?S.me.trades.filter(t=>t.status==='open'):[];
   let sig='';
   function ui(){const st=S.st,me=S.me;if(!st||!me)return;const o=open();const cn=mf.count();if(SH>0&&S.lc!=null&&cn>S.lc)SH+=cn-S.lc;S.lc=cn;
-    q('.tcv').textContent=usd(st.v);q('.tcsell .tcpx').textContent=q('.tcbuy .tcpx').textContent=st.v.toFixed(2);q('.tcb').textContent=usd(me.bal);q('.tcw').textContent=(real?'Real money':'Practice money')+' · wallet '+usd(me.bal);
+    q('.tcv').textContent='$'+p5(st.v);q('.tcsell .tcpx').textContent=q('.tcbuy .tcpx').textContent=p5(st.v);q('.tcb').textContent=usd(me.bal);q('.tcw').textContent=(real?'Real money':'Practice money')+' · wallet '+usd(me.bal);
     q('.tcai').hidden=!st.ai;q('.tcs').textContent=st.op?'':'Trading is closed while the admin adds value.';
     qa('[data-k]').forEach(b=>b.classList.toggle('on',b.dataset.k===S.mode));qa('[data-c]').forEach(b=>b.classList.toggle('on',+b.dataset.c===PER));qa('[data-d]').forEach(b=>b.classList.toggle('on',+b.dataset.d===S.dur));
     q('.tcbuy').disabled=q('.tcsell').disabled=!st.op||S.busy;
-    if(mf.a.length){let lo=Infinity,hi=-Infinity;for(const x of mf.a){if(x<lo)lo=x;if(x>hi)hi=x}q('.tclo').textContent=usd(lo);q('.tchi').textContent=usd(hi);q('.tcmk').style.left=(hi>lo?Math.max(0,Math.min(100,(st.v-lo)/(hi-lo)*100)):50)+'%'}
+    if(mf.a.length){let lo=Infinity,hi=-Infinity;for(const x of mf.a){if(x<lo)lo=x;if(x>hi)hi=x}q('.tclo').textContent='$'+p5(lo);q('.tchi').textContent='$'+p5(hi);q('.tcmk').style.left=(hi>lo?Math.max(0,Math.min(100,(st.v-lo)/(hi-lo)*100)):50)+'%'}
     const sb=q('.tcsent');if(st.b!=null&&st.s!=null&&st.b+st.s>0){const bp=Math.round(st.b/(st.b+st.s)*100);sb.hidden=false;q('.tcsp').textContent=(100-bp)+'% sellers';q('.tcbp').textContent=bp+'% buyers';q('.tcsent i').style.width=(100-bp)+'%'}else sb.hidden=true;
     const net=o.reduce((a,t)=>a+pl(t),0),nt=q('.tcnet');nt.className='tcx-net tcnet '+(net>=0?'up':'dn');nt.textContent=o.length?'Open P&L '+(net>=0?'+':'−')+usd(Math.abs(net)):(st.op?'No open trades':'Trading is closed');
     const L=q('.tcl'),ns=o.map(t=>t.id).join();
@@ -1588,7 +1616,7 @@ function mount(el){clearInterval(S.timer);S.since=-1;mf.a=[];mf.H=[];mf.L=[];mf.
     chart(cv,mf,S.mode,{status:st.xs==='frozen'?'Market frozen':st.xs==='running'?'Transfer in progress ▲':'',now:st.v,lines:o.map(t=>({p:t.entry,dir:t.dir,pnl:pl(t)})),futs:o.map(t=>Math.max(0,t.dur-tm(t))),sub:Math.min(1,(Date.now()-S.t0)/1000)})}
   async function trade(dir){S.err='';S.okm=false;if(real&&!q('.tcok').checked){S.err='Please tick the box to confirm.';ui();return}
     const s=Number(q('.tci').value),bal=S.me?S.me.bal:0;
-    if(!(s>=.5&&s<=60&&s*(1+FEE)<=bal+1e-9)){S.err='Enter a stake from $0.50 up to '+usd(Math.max(0,Math.min(60,Math.floor(bal/(1+FEE)*100)/100)))+' (maximum $60; a 50% commission is added).';ui();return}
+    if(!(s>=.5&&s<=60&&s*(1+FEE)<=bal+1e-9)){S.err='Enter a stake from $0.50 up to '+usd(Math.max(0,Math.min(60,Math.floor(bal/(1+FEE)*100)/100)))+' (maximum $60; a '+Math.round(FEE*1000)/10+'% commission is added).';ui();return}
     S.busy=true;
     try{S.me=await api('/mk/trade','POST',{m:getM(),dir,stake:s,dur:S.dur})}catch(e){S.err=e.message}S.busy=false;ui();if(window.TCafter)TCafter()}
   q('.tcbuy').onclick=()=>trade('buy');q('.tcsell').onclick=()=>trade('sell');
