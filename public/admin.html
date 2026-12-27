@@ -461,7 +461,7 @@ async function multiplier() {
     $('#mtxt').value = seq.map((v) => v.toFixed(2)).join(', ');
     $('#mstat').textContent = n + ' values · ' + (n / 3).toFixed(1) + ' seconds · lowest ×' + Math.min(...seq).toFixed(2) + ' · highest ×' + Math.max(...seq).toFixed(2);
   };
-  $('#view').innerHTML = `<div class="card"><div class="mute">This one list does three jobs. It is the payout multiplier (three values a second while a trade is open; a winning trade pays stake × the multiplier at that moment). It is the path of an <b>uptrend</b>. And the <b>downtrend</b> follows the same path upside down, while <b>surplus activation</b> rises along it. So the chart moves like your sequence instead of a smooth curve, and it never pulls back more than 0.81% from its best point. Players see this same sequence. Allowed range ×0.1 to ×${MAXM}. ${j.open ? '<b class="err">' + j.open + ' trade(s) are open now: you can only save when they close.</b>' : ''}</div>
+  $('#view').innerHTML = `<div class="card"><div class="mute">This list is the payout multiplier. It has three values a second while a trade is open, and a trade that closes pays or costs the stake × the multiplier at that moment, for a win and for a loss alike. It does not move the price: the market moves on its own and nothing here can steer it. Players see this same sequence. Allowed range ×0.1 to ×${MAXM}. ${j.open ? '<b class="err">' + j.open + ' trade(s) are open now: you can only save when they close.</b>' : ''}</div>
     <div class="card"><svg id="mchart" viewBox="0 0 600 220" style="width:100%;height:auto"></svg><div class="mute" id="mstat"></div></div>
     <div class="card"><b>Build a new sequence</b>
       <div class="row"><input id="m1" type="number" step="0.01" value="1.2" placeholder="Start ×"><input id="m2" type="number" step="0.01" value="5" placeholder="End ×"><input id="m3" type="number" value="22" placeholder="Seconds"><input id="m4" type="number" value="4" placeholder="Wobble %"></div>
@@ -550,7 +550,10 @@ async function users(q = '') {
       <div class="mute">${esc(u.phone)} · ${usd(u.balance)} · ${when(u.created_at)}</div>
       ${u.role !== 'user' ? '' : `<div class="row" style="margin-top:8px">
         <button class="${u.status === 'active' ? 'warn' : 'go'}" data-act="status" data-id="${esc(u.id)}" data-to="${u.status === 'active' ? 'suspended' : 'active'}">${u.status === 'active' ? 'Suspend' : 'Activate'}</button>
-        <button data-act="reset" data-id="${esc(u.id)}">Reset password</button></div>`}
+        <button data-act="reset" data-id="${esc(u.id)}">Reset password</button></div>
+      <div class="row" style="margin-top:8px">
+        <button data-act="mkagent" data-id="${esc(u.id)}" data-em="${esc(u.email)}">Make agent</button>
+        <button class="bad" data-act="deluser" data-id="${esc(u.id)}" data-em="${esc(u.email)}">Delete account</button></div>`}
     </div>`).join('') || '<div class="mute">No users found.</div>';
   $('#q').addEventListener('change', (e) => users(e.target.value).catch((x) => say(x.message)));
 }
@@ -575,7 +578,8 @@ async function agents() {
     (list.map((a) => `<div class="card"><div><b>${esc(a.email)}</b> <span class="tag ${esc(a.status)}">${esc(a.status)}</span></div>
       <div class="mute">${esc(a.phone)} \u00b7 ${when(a.created_at)}</div>
       <div class="row" style="margin-top:8px"><button class="${a.status === 'active' ? 'warn' : 'go'}" data-act="agstatus" data-id="${esc(a.id)}" data-to="${a.status === 'active' ? 'suspended' : 'active'}">${a.status === 'active' ? 'Suspend' : 'Activate'}</button>
-      <button data-act="agreset" data-id="${esc(a.id)}">Reset password</button></div></div>`).join('') || '<div class="mute">No agents yet.</div>');
+      <button data-act="agreset" data-id="${esc(a.id)}">Reset password</button></div>
+      <div class="row" style="margin-top:8px"><button data-act="agdemote" data-id="${esc(a.id)}" data-em="${esc(a.email)}">Make normal customer again</button></div></div>`).join('') || '<div class="mute">No agents yet.</div>');
 }
 async function agent() {
   const accounts = await accountOptions(false);
@@ -794,6 +798,18 @@ document.addEventListener('click', async (e) => {
     if (b.dataset.act === 'agreset') {
       const pw = prompt('New password for this agent (8+ characters):'); if (!pw) return;
       await post(`/admin/agents/${b.dataset.id}/reset-password`, { password: pw }); return say('Agent password reset. Tell the agent the new password.', true);
+    }
+    if (b.dataset.act === 'mkagent') {
+      if (!confirm('Make ' + b.dataset.em + ' an agent? They will be able to sign in at /agent.html and approve or reject withdrawals (with the approval signature). Only do this for someone you trust.')) return;
+      await post(`/admin/users/${b.dataset.id}/make-agent`, {}); say('Done. They can now sign in on the agent page with their normal email and password.', true); return users($('#q')?.value || '');
+    }
+    if (b.dataset.act === 'agdemote') {
+      if (!confirm('Take away agent access from ' + b.dataset.em + '? They stay a normal customer.')) return;
+      await post(`/admin/agents/${b.dataset.id}/make-user`, {}); say('Agent access removed.', true); return agents();
+    }
+    if (b.dataset.act === 'deluser') {
+      if (!confirm('Delete the account ' + b.dataset.em + '? They will not be able to sign in again. This cannot be undone. Their transaction history is kept.')) return;
+      await post(`/admin/users/${b.dataset.id}/delete`, {}); say('Account deleted.', true); return users($('#q')?.value || '');
     }
     if (b.dataset.act === 'status') { await post(`/admin/users/${b.dataset.id}/status`, { status: b.dataset.to }); say('Updated', true); return users($('#q')?.value || ''); }
     if (b.dataset.act === 'reset') {
